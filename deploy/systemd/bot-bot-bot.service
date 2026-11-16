@@ -1,0 +1,18 @@
+# Post once, every 30 minutes (moved from cron, reverse-proxy#15,
+# decisions/025). Linked from this repo by `make install-units`.
+[Unit]
+Description=bot-bot-bot: post once
+OnFailure=fleet-alert@%n.service
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/dev/bot-bot-bot
+ExecStart=%h/dev/bot-bot-bot/post.sh
+# The same log cron appended to
+StandardOutput=append:%h/dev/bot-bot-bot/bot.log
+StandardError=append:%h/dev/bot-bot-bot/bot.log
+Nice=19
+MemoryMax=1G
+MemorySwapMax=0
+TimeoutStartSec=10min

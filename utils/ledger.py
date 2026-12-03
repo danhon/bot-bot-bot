@@ -1,4 +1,4 @@
-"""Durable claims and post references for daily bot runs."""
+"""Durable claims and post references for scheduled bot runs."""
 
 from collections.abc import Iterator
 from contextlib import closing, contextmanager

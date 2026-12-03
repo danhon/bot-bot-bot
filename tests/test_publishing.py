@@ -1,10 +1,11 @@
 from contextlib import redirect_stderr, redirect_stdout
-from functools import partial
+from datetime import UTC, datetime
 import io
 import json
 import os
 from pathlib import Path
 import sqlite3
+import stat
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -41,19 +42,33 @@ class PublishingTests(unittest.TestCase):
         }), encoding="utf-8")
         self.writes = []
         self.login_count = 0
+        self.refresh_count = 0
+        self.session_expired = False
         self.account_did = DID
         self.failure_at = None
         self.missing_cid_at = None
         self.invalid_uri_at = None
+    def client_factory(self, *args, **kwargs):
         http = httpx.Client(transport=httpx.MockTransport(self.pds))
-        self.addCleanup(http.close)
-        self.client_factory = partial(BlueskyClient, client=http)
+        return BlueskyClient(*args, client=http, **kwargs)
 
     def pds(self, request):
         if request.url.path.endswith(".createSession"):
             self.login_count += 1
             return httpx.Response(200, json={
                 "did": self.account_did, "handle": HANDLE, "accessJwt": "fixture-access-token",
+                "refreshJwt": "fixture-refresh-token",
+            })
+        if request.url.path.endswith(".getSession"):
+            if self.session_expired and request.headers["Authorization"] == "Bearer fixture-access-token":
+                return httpx.Response(400, json={"error": "ExpiredToken"})
+            return httpx.Response(200, json={"did": self.account_did, "handle": HANDLE})
+        if request.url.path.endswith(".refreshSession"):
+            self.refresh_count += 1
+            self.assertEqual(request.headers["Authorization"], "Bearer fixture-refresh-token")
+            return httpx.Response(200, json={
+                "did": self.account_did, "handle": HANDLE, "accessJwt": "renewed-access-token",
+                "refreshJwt": "rotated-refresh-token",
             })
         self.assertTrue(request.url.path.endswith(".createRecord"))
         body = json.loads(request.content)
@@ -138,3 +153,21 @@ class PublishingTests(unittest.TestCase):
         self.assertEqual(output, f"{HANDLE} {DID}\n")
         self.assertEqual(self.writes, [])
         self.assertFalse(self.state.exists())
+
+    def test_next_half_hour_refreshes_the_saved_session_without_another_login(self):
+        with patch("bot.posting_slot", return_value="2026-12-03T17:00+00:00", create=True):
+            status, _, stderr = self.run_bot()
+        self.assertEqual(status, 0, stderr)
+        self.session_expired = True
+        with patch("bot.posting_slot", return_value="2026-12-03T17:30+00:00", create=True):
+            status, _, stderr = self.run_bot()
+        self.assertEqual(status, 0, stderr)
+        self.assertEqual((self.login_count, self.refresh_count, len(self.writes)), (1, 1, 6))
+        saved = self.state.parent / "sessions" / "grand-designs.json"
+        self.assertEqual(stat.S_IMODE(saved.stat().st_mode), 0o600)
+        self.assertEqual(json.loads(saved.read_text())["refresh_jwt"], "rotated-refresh-token")
+
+    def test_posting_slots_follow_the_half_hour_on_the_utc_clock(self):
+        slot = getattr(bot, "posting_slot", lambda _: "")
+        self.assertEqual(slot(datetime(2026, 12, 3, 17, 29, 59, tzinfo=UTC)), "2026-12-03T17:00+00:00")
+        self.assertEqual(slot(datetime(2026, 12, 3, 17, 30, 1, tzinfo=UTC)), "2026-12-03T17:30+00:00")

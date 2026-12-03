@@ -17,13 +17,13 @@ wheels = [
 
 [[package]]
 name = "atproto-post"
-version = "0.10.0"
-source = { url = "https://github.com/danhon/atproto-post/archive/refs/tags/v0.10.0.tar.gz" }
+version = "0.11.0"
+source = { url = "https://github.com/danhon/atproto-post/archive/refs/tags/v0.11.0.tar.gz" }
 dependencies = [
     { name = "httpx" },
     { name = "regex" },
 ]
-sdist = { hash = "sha256:c8e2decfb8beff27ffdd2d61d64745b460778d6a0ea5ded61065ad01b21b2a3b" }
+sdist = { hash = "sha256:c39f1e5217d7646831f58aa3ed42838751c571d3d994d4203d5d491e9252ed17" }
 
 [package.metadata]
 requires-dist = [
@@ -43,7 +43,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "atproto-post", url = "https://github.com/danhon/atproto-post/archive/refs/tags/v0.10.0.tar.gz" },
+    { name = "atproto-post", url = "https://github.com/danhon/atproto-post/archive/refs/tags/v0.11.0.tar.gz" },
     { name = "pyjson5", specifier = ">=1.6.7" },
     { name = "tracery", specifier = "==0.1.1" },
 ]

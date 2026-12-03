@@ -12,6 +12,7 @@ from atproto_post.text import post_url
 
 from utils.bluesky import Account, AccountError, BOT_ENV, fits_post, get_account, post_facets
 from utils.ledger import Ledger, open_ledger
+from utils.session_store import use_session
 from utils.tracery import GenerationError, render
 
 
@@ -39,20 +40,27 @@ def record_post(ledger: Ledger, run_id: int, part: int, account: Account, post: 
     print(url)
 
 
+def posting_slot(now: datetime) -> str:
+    utc = now.astimezone(UTC)
+    return utc.replace(minute=utc.minute // 30 * 30, second=0, microsecond=0).isoformat(timespec="minutes")
+
+
 def publish(
     bot_id: str,
     account: Account,
     parts: tuple[str, ...],
     ledger: Ledger,
+    state: Path,
 ) -> None:
-    slot = datetime.now(UTC).date().isoformat()
+    slot = posting_slot(datetime.now(UTC))
     run_id = ledger.claim(bot_id, account.did, slot)
     if run_id is None:
-        print(f"{bot_id}: already attempted the {slot} UTC slot")
+        print(f"{bot_id}: already attempted the {slot} slot")
         return
 
     try:
-        with BlueskyClient(account.pds, account.handle, account.app_password, langs=["en"]) as client:
+        with (use_session(state, bot_id, account) as session,
+              BlueskyClient(account.pds, account.handle, account.app_password, langs=["en"], **session) as client):
             verify_account(client, account)
             root = parent = client.post(parts[0], post_facets(parts[0]))
             record_post(ledger, run_id, 1, account, root)
@@ -83,11 +91,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", choices=["preview", "whoami", "publish"])
     parser.add_argument("bot", choices=BOT_ENV)
     args = parser.parse_args(argv)
+    state_db = args.state_db or default_state_db()
 
     try:
         if args.command == "whoami":
             account = get_account(args.bot, require_did=False)
-            with BlueskyClient(account.pds, account.handle, account.app_password, langs=["en"]) as client:
+            with (use_session(state_db.parent, args.bot, account) as session,
+                  BlueskyClient(account.pds, account.handle, account.app_password,
+                                langs=["en"], **session) as client):
                 verify_account(client, account)
                 print(client.handle, client.did)
             return 0
@@ -98,8 +109,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         account = get_account(args.bot, require_did=True)
-        with open_ledger(args.state_db or default_state_db()) as ledger:
-            publish(args.bot, account, parts, ledger)
+        with open_ledger(state_db) as ledger:
+            publish(args.bot, account, parts, ledger, state_db.parent)
     except AmbiguousWriteError:
         print(f"{args.bot}: ambiguous Bluesky write. Inspect the timeline before acting", file=sys.stderr)
         return 1
@@ -111,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{args.bot}: {error}", file=sys.stderr)
         return 1
     except (OSError, sqlite3.Error):
-        print(f"{args.bot}: could not access the publishing ledger", file=sys.stderr)
+        print(f"{args.bot}: could not access local posting state", file=sys.stderr)
         return 1
     return 0
 

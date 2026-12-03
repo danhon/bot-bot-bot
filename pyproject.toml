@@ -5,7 +5,7 @@ description = "Scheduled Star Trek Tracery bots for Bluesky"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "atproto-post @ https://github.com/danhon/atproto-post/archive/refs/tags/v0.10.0.tar.gz",
+    "atproto-post @ https://github.com/danhon/atproto-post/archive/refs/tags/v0.11.0.tar.gz",
     "pyjson5>=1.6.7",
     "tracery==0.1.1",
 ]

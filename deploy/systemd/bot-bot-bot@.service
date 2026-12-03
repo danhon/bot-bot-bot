@@ -1,13 +1,13 @@
 [Unit]
-Description=Publish the daily Bluesky post for %i
+Description=Publish the scheduled Bluesky post for %i
 OnFailure=fleet-alert@%n.service
 After=network-online.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=%h/dev/bot-bot-bot
-EnvironmentFile=%h/dev/bot-bot-bot/.env
-ExecStart=%h/dev/bot-bot-bot/.venv/bin/python -u bot.py publish %i
+WorkingDirectory=%h/dev/bot-bot-bot-live
+EnvironmentFile=%h/dev/bot-bot-bot-live/.env
+ExecStart=%h/dev/bot-bot-bot-live/.venv/bin/python -u bot.py publish %i
 StateDirectory=bot-bot-bot
 StateDirectoryMode=0700
 UMask=0077

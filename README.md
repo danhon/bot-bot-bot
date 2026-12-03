@@ -42,15 +42,24 @@ Use `grand-designs` for the other account. It can return several post links for 
 
 ## Schedule on ubuntuplex
 
-From the fleet checkout at `~/dev/bot-bot-bot`, run `make deploy` to sync the locked environment and `make install-units` to link the systemd user units. Enable each timer after its attended test.
+The unit uses the dedicated deployment checkout at `~/dev/bot-bot-bot-live`.
+Run `make deploy` there to sync the locked environment and
+`make install-units` to link the systemd user units. Enable Starfleet Jobs
+after its attended test.
 
 ```sh
 systemctl --user enable --now bot-bot-bot@starfleet-jobs.timer
-systemctl --user enable --now bot-bot-bot@grand-designs.timer
-systemctl --user list-timers 'bot-bot-bot@*'
-journalctl --user -u 'bot-bot-bot@*.service'
+systemctl --user list-timers bot-bot-bot@starfleet-jobs.timer
+journalctl --user -u bot-bot-bot@starfleet-jobs.service
 ```
 
-The timers run at 17:00 UTC. The runner claims one daily UTC slot per bot and account in `~/.local/state/bot-bot-bot/posts.sqlite3`. A failed or uncertain thread can leave confirmed replies in the ledger. Inspect the timeline after an ambiguous write. Subsequent invocations skip the claimed slot, including when an attended test already used it.
+The timer fires at :00 and :30 UTC. The runner claims one slot per bot and
+account in `~/.local/state/bot-bot-bot/posts.sqlite3`. If a write is ambiguous,
+inspect the timeline before acting. Subsequent invocations skip the claimed
+slot and preserve any confirmed replies.
 
-Keep the ledger with fleet state backups and preserve it between deploys. If it is lost, inspect today's timelines and wait for the next UTC slot before resuming. A higher cadence needs cross-run session reuse in the fleet library and a matching change to the slot calculation.
+The fleet client reuses the account's session between runs and refreshes
+expired access tokens. Session files under `~/.local/state/bot-bot-bot/sessions`
+contain bearer credentials. Keep them private and include only the posting
+ledger in fleet state backups. If the ledger is lost, inspect the current
+slot on the timeline and wait for the next UTC slot before resuming.

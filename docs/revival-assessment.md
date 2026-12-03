@@ -38,3 +38,5 @@ These are seeded samples from GitHub `main`, using the installed Tracery 0.1.1 a
 This assessment used offline grammar expansion, a synthetic runner configuration and mocked Bluesky HTTP. Live account access, server registration, production dependency installation and timer activation remain unverified.
 
 The first implementation includes offline preview, Bluesky account verification, a daily publisher with a durable ledger, sanitized configuration, and opt-in user timers. See the [runner and deployment commands](../README.md).
+
+The half-hour rollout adds private session storage and uses the refresh support in `atproto-post v0.11.0`. Starfleet Jobs is the account selected for this schedule.

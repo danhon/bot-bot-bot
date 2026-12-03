@@ -1,5 +1,6 @@
-"""Refresh the prototype's inline example catalog from the shipped Tracery grammar."""
+"""Generate Starfleet examples and label policies from the shipped Tracery grammar."""
 
+import argparse
 import json
 from pathlib import Path
 import random
@@ -31,7 +32,7 @@ def sample_vacancy(rules, posting):
     raise RuntimeError(f"Could not draw a compact vacancy from {posting}")
 
 
-def main():
+def main(label_policies=False):
     rules = pyjson5.decode((HERE.parent / "grammars" / "starfleetjobs.json").read_text(encoding="utf-8"))
     rank_names = {code: name for code, (name, _) in RANKS.items()}
     rank_labels = {code: abbreviation for code, (_, abbreviation) in RANKS.items()}
@@ -55,6 +56,7 @@ def main():
 
     random.seed(802)
     roles = []
+    definitions = []
     for name, source, posting, ranks, terms in examples:
         selection = {**rules, "rank": [rank_names[ranks[0]]]}
         if source:
@@ -75,6 +77,17 @@ def main():
                 raise ValueError(f"Label name exceeds the Lexicon limits: {label!r}")
             if len(value) > 100 or not re.fullmatch("[a-z-]+", value):
                 raise ValueError(f"Invalid label identifier: {value!r}")
+            definitions.append({
+                "identifier": value,
+                "severity": "inform",
+                "blurs": "none",
+                "defaultSetting": "warn",
+                "locales": [{
+                    "lang": "en",
+                    "name": label,
+                    "description": f"Opt-in fictional Starfleet assignment as {rank_names[rank]} · {name}.",
+                }],
+            })
         roles.append({
             "id": identifier,
             "name": name,
@@ -82,6 +95,16 @@ def main():
             "terms": terms,
             "vacancy": sample_vacancy(selection, posting),
         })
+
+    if label_policies:
+        values = [label["identifier"] for label in definitions]
+        if len(set(values)) != len(values):
+            raise ValueError("Duplicate Starfleet label identifier")
+        print(json.dumps({
+            "labelValues": values,
+            "labelValueDefinitions": definitions,
+        }, ensure_ascii=False, indent=2))
+        return
 
     fixtures = json.dumps({
         "roles": roles,
@@ -103,4 +126,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--label-policies", action="store_true", help="Write Bluesky label policies to stdout")
+    main(label_policies=parser.parse_args().label_policies)

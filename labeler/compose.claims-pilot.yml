@@ -1,0 +1,10 @@
+services:
+  labeler:
+    environment:
+      LABELER_WRITE_SOCKET: /run/starfleet-claims/write.sock
+    volumes:
+      - type: bind
+        source: ${LABELER_PILOT_RUNTIME:?Set the owner-only pilot runtime directory}
+        target: /run/starfleet-claims
+        bind:
+          create_host_path: false

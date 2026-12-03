@@ -3,3 +3,4 @@
 !package-lock.json
 !server.mjs
 !atcute-labeler-sqlite.mjs
+!private-socket.mjs

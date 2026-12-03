@@ -4,6 +4,9 @@ FLEET_ROOT ?= $(HOME)/dev/reverse-proxy
 FLEET_MK := $(FLEET_ROOT)/make/fleet.mk
 LABELER_STATE ?= $(HOME)/.local/share/starfleet-labeler
 COMPOSE := docker compose --env-file "$(LABELER_STATE)/compose.env" -f compose.yml -f compose.ubuntuplex.yml
+ifeq ($(CLAIMS_PILOT),1)
+COMPOSE += -f compose.claims-pilot.yml
+endif
 export GIT_SHA := $(shell git rev-parse HEAD)
 
 -include $(FLEET_MK)

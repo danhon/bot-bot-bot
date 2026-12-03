@@ -3,6 +3,7 @@ import { chmod, mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { dirname } from "node:path";
 import { startAtcute } from "./atcute-labeler-sqlite.mjs";
+import { preparePrivateSocket } from "./private-socket.mjs";
 
 const didPattern = /^did:(?:plc:[a-z2-7]{24}|web:[a-zA-Z0-9._:%-]+)$/;
 const issuer = process.env.LABELER_DID;
@@ -19,6 +20,9 @@ const values = new Set(policies.labelValues);
 if (!values.size || ![...values].every(value => /^[a-z-]{1,100}$/.test(value))) {
   throw new Error("The label policy file must declare the pilot values");
 }
+
+await mkdir(dirname(LABELER_WRITE_SOCKET), { recursive: true, mode: 0o700 });
+await preparePrivateSocket(LABELER_WRITE_SOCKET);
 
 const labeler = await startAtcute({
   issuer, database: LABELER_DB, signingKey, port,
@@ -40,7 +44,6 @@ async function assign(did, value) {
   return { changed: true, value };
 }
 
-await mkdir(dirname(LABELER_WRITE_SOCKET), { recursive: true, mode: 0o700 });
 const control = createServer({ requestTimeout: 5_000 }, async (request, response) => {
   response.setHeader("Content-Type", "application/json");
   if (request.method !== "PUT" || request.url !== "/assignment") {

@@ -7,7 +7,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
     && mkdir -p /data \
     && chown node:node /data
-COPY server.mjs atcute-labeler-sqlite.mjs ./
+COPY server.mjs atcute-labeler-sqlite.mjs private-socket.mjs ./
 
 ARG GIT_SHA=dev
 ENV GIT_SHA=$GIT_SHA NODE_ENV=production

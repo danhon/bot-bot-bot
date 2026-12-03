@@ -12,12 +12,12 @@ from tracery.modifiers import base_english
 
 
 HERE = Path(__file__).resolve().parent
-RANK_NAMES = {
-    "ens": "Ensign",
-    "ltjg": "Lieutenant Junior Grade",
-    "lt": "Lieutenant",
-    "ltcmdr": "Lieutenant Commander",
-    "cmdr": "Commander",
+RANKS = {
+    "ens": ("Ensign", "Ens."),
+    "ltjg": ("Lieutenant Junior Grade", "Lt. JG"),
+    "lt": ("Lieutenant", "Lt."),
+    "ltcmdr": ("Lieutenant Commander", "Lt. Cmdr."),
+    "cmdr": ("Commander", "Cmdr."),
 }
 
 
@@ -33,7 +33,9 @@ def sample_vacancy(rules, posting):
 
 def main():
     rules = pyjson5.decode((HERE.parent / "grammars" / "starfleetjobs.json").read_text(encoding="utf-8"))
-    if not set(RANK_NAMES.values()) <= set(rules["rank"]):
+    rank_names = {code: name for code, (name, _) in RANKS.items()}
+    rank_labels = {code: abbreviation for code, (_, abbreviation) in RANKS.items()}
+    if not set(rank_names.values()) <= set(rules["rank"]):
         raise ValueError("A prototype rank is absent from the bot grammar")
     counselor_name, rank_marker, _ = rules["posting_counselor"][0].partition(" (#rank#)")
     if not rank_marker:
@@ -54,7 +56,7 @@ def main():
     random.seed(802)
     roles = []
     for name, source, posting, ranks, terms in examples:
-        selection = {**rules, "rank": [RANK_NAMES[ranks[0]]]}
+        selection = {**rules, "rank": [rank_names[ranks[0]]]}
         if source:
             if name not in rules[source]:
                 raise ValueError(f"Job {name!r} is absent from {source}")
@@ -67,7 +69,7 @@ def main():
                 raise ValueError("The bot grammar no longer has an unsuffixed engineering role")
         identifier = re.sub(r"[^a-z]+", "-", name.lower()).strip("-")
         for rank in ranks:
-            label = f"{RANK_NAMES[rank]} · {name}"
+            label = f"{rank_labels[rank]} · {name}"
             value = f"sf-{rank}-{identifier}"
             if graphemes(label) > 64 or len(label.encode("utf-8")) > 640:
                 raise ValueError(f"Label name exceeds the Lexicon limits: {label!r}")
@@ -83,7 +85,8 @@ def main():
 
     fixtures = json.dumps({
         "roles": roles,
-        "rankNames": RANK_NAMES,
+        "rankNames": rank_names,
+        "rankLabels": rank_labels,
         "vacancies": [roles[0]["vacancy"], roles[1]["vacancy"], roles[4]["vacancy"]],
     }, indent=2).replace("<", r"\u003c")
     page = HERE / "index.html"

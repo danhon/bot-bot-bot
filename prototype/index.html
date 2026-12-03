@@ -336,6 +336,13 @@
     "ltcmdr": "Lieutenant Commander",
     "cmdr": "Commander"
   },
+  "rankLabels": {
+    "ens": "Ens.",
+    "ltjg": "Lt. JG",
+    "lt": "Lt.",
+    "ltcmdr": "Lt. Cmdr.",
+    "cmdr": "Cmdr."
+  },
   "vacancies": [
     "Now hiring: Cortical Inhibitor (Auditory Interfaces) Diagnostic Engineer in Starfleet Medical (Astrometrics Systems Group), stationed at Copernicus Ship Yards. #JoinStarfleet #Starfleet #StarfleetEngineeringGetsItDone",
     "Temporary position: Holophotographer, Romulan Refugee Services Group (Bajoran Time of Cleansing experience necessary), deployed to USS Huygens NCC-91814. #JoinStarfleet #AskUsAboutStarfleet",
@@ -370,11 +377,12 @@ const profiles = [
     "Does anyone have a good rainy-day film?"
   ]}
 ];
-const {roles, rankNames, vacancies} = JSON.parse(document.getElementById("tracery-fixtures").textContent);
+const {roles, rankNames, rankLabels, vacancies} = JSON.parse(document.getElementById("tracery-fixtures").textContent);
 const jobLabels = roles.flatMap(role => role.ranks.map(rank => ({
   name: role.name,
-  rank: rankNames[rank],
-  title: rankNames[rank] + " · " + role.name,
+  rank: rankLabels[rank],
+  title: rankLabels[rank] + " · " + role.name,
+  fullTitle: rankNames[rank] + " · " + role.name,
   value: "sf-" + rank + "-" + role.id
 })));
 const requester = {
@@ -446,7 +454,7 @@ jobLabels.forEach((job, index) => {
   radio.type = "radio";
   radio.name = "label-role";
   radio.value = job.value;
-  radio.setAttribute("aria-label", job.title);
+  radio.setAttribute("aria-label", job.fullTitle);
   radio.checked = index === 0;
   const details = document.createElement("span");
   const rank = document.createElement("span");
@@ -483,6 +491,7 @@ function renderLabels() {
   setText("label-handle", "@" + profile.handle);
   byId("label-chip-line").hidden = !role || !subscribed;
   setText("label-chip", role?.title || "");
+  byId("label-chip").title = role?.fullTitle || "";
   setText("label-visibility", !role ? "This profile has no job badge."
     : subscribed ? "Visible to this subscriber." : "The role is assigned, but this viewer is not subscribed.");
   setText("label-feedback", labelFeedback);

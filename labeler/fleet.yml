@@ -1,0 +1,14 @@
+service: starfleet-labeler
+kind: web
+host: labeler.bsky.verylittlegravitas.com
+github: danhon/reverse-proxy
+issue: 176
+project: starfleet-labeler
+internet: true
+audience: readers
+compose: [compose.yml, compose.ubuntuplex.yml]
+logs: none
+logs_why: The service writes operational logs to the fleet journal.
+homepage: none
+homepage_why: Clients discover the labeler through its AT Protocol service declaration.
+uses: [fleet-check, box-gate, traefik, public-guard, journald]

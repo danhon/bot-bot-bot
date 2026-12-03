@@ -7,7 +7,7 @@ import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
+import { setImmediate as yieldIO, setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { decode, decodeFirst, encode } from "@atcute/cbor";
 import WebSocket from "ws";
@@ -16,26 +16,79 @@ const issuer = "did:web:starfleet-labeler.example";
 const subject = "did:web:officer.example";
 const lieutenant = "sf-lt-holophotographer";
 const lieutenantCommander = "sf-ltcmdr-holophotographer";
+const engine = process.env.LABELER_BENCH_ENGINE ?? "skyware";
+assert.ok(["skyware", "atcute"].includes(engine));
+const raceOnly = process.env.LABELER_BENCH_RACE === "1";
 const burstSubjects = Number(process.env.SKYWARE_BENCH_SUBJECTS ?? 100);
 assert.ok(Number.isInteger(burstSubjects) && burstSubjects >= 1 && burstSubjects <= 500);
 const burstEvents = burstSubjects * 4;
 const finalSequence = 4 + burstEvents;
 
 if (process.argv[2] === "service") {
-  const { LabelerServer } = await import("@skyware/labeler");
   const [database, signingKey] = process.argv.slice(3);
-  const labeler = new LabelerServer({ did: issuer, dbPath: database, signingKey });
-  await labeler.dbInitLock;
-  const address = await new Promise((resolve, reject) => {
-    labeler.start({ host: "127.0.0.1", port: 0 }, (error, value) => {
-      if (error) reject(error);
-      else resolve(value);
+  let replayArmed = false;
+  let releaseSnapshot;
+  async function pauseSnapshot(result) {
+    replayArmed = false;
+    return new Promise((resolve) => {
+      releaseSnapshot = () => resolve(result);
+      process.send({ snapshot: "captured" });
     });
-  });
+  }
+
+  let service;
+  if (engine === "atcute") {
+    const { startAtcute } = await import("./atcute-labeler-sqlite.mjs");
+    service = await startAtcute({ issuer, database, signingKey });
+    if (raceOnly) {
+      const list = service.store.listLabelEvents.bind(service.store);
+      service.store.listLabelEvents = async (options) => {
+        const result = await list(options);
+        // The final SQL read runs after the live listener has been attached.
+        if (replayArmed && options.limit === undefined) return pauseSnapshot(result);
+        return result;
+      };
+    }
+  } else {
+    const { LabelerServer } = await import("@skyware/labeler");
+    const labeler = new LabelerServer({ did: issuer, dbPath: database, signingKey });
+    await labeler.dbInitLock;
+    const address = await new Promise((resolve, reject) => {
+      labeler.start({ host: "127.0.0.1", port: 0 }, (error, value) => {
+        if (error) reject(error);
+        else resolve(value);
+      });
+    });
+    if (raceOnly) {
+      const execute = labeler.db.execute.bind(labeler.db);
+      labeler.db.execute = async (statement) => {
+        const result = await execute(statement);
+        const sql = typeof statement === "string" ? statement : statement.sql;
+        // This snapshot is captured before Skyware adds the live subscriber.
+        if (replayArmed && /SELECT \* FROM labels\s+WHERE id > \?\s+ORDER BY id ASC\s*$/.test(sql)) {
+          return pauseSnapshot(result);
+        }
+        return result;
+      };
+    }
+    service = {
+      address,
+      publish: async ([{ uri, value, negate }]) => labeler.createLabel({ uri, val: value, neg: negate }),
+      checkpoint: () => labeler.db.execute("PRAGMA wal_checkpoint(TRUNCATE)"),
+      close: async () => {
+        await new Promise((resolve, reject) => labeler.close((error) => {
+          if (error) reject(error);
+          else resolve();
+        }));
+        labeler.db.close();
+      },
+    };
+  }
 
   async function changeRole(uri, oldRole, newRole) {
-    if (oldRole) await labeler.createLabel({ uri, val: oldRole, neg: true });
-    if (newRole) await labeler.createLabel({ uri, val: newRole });
+    // Keep one durable event per write for comparable CPU and I/O workloads.
+    if (oldRole) await service.publish([{ uri, value: oldRole, negate: true }]);
+    if (newRole) await service.publish([{ uri, value: newRole }]);
   }
 
   process.on("message", async (phase) => {
@@ -55,15 +108,24 @@ if (process.argv[2] === "service") {
         await changeRole(uri, null, lieutenant);
         await changeRole(uri, lieutenant, lieutenantCommander);
         await changeRole(uri, lieutenantCommander, null);
+        await yieldIO();
       }
     } else if (phase === "checkpoint") {
-      await labeler.db.execute("PRAGMA wal_checkpoint(TRUNCATE)");
+      await service.checkpoint();
+    } else if (phase === "race-arm") {
+      replayArmed = true;
+    } else if (phase === "race-write") {
+      await service.publish([{ uri: "did:web:race.example", value: lieutenant }]);
+    } else if (phase === "race-release") {
+      assert.ok(releaseSnapshot);
+      releaseSnapshot();
+    } else if (phase === "burst-overflow") {
+      await service.publish(Array.from({ length: 100 }, (_, i) => ({
+        uri: `did:web:overflow-${i}.example`,
+        value: lieutenant,
+      })));
     } else if (phase === "stop") {
-      await new Promise((resolve, reject) => labeler.close((error) => {
-        if (error) reject(error);
-        else resolve();
-      }));
-      labeler.db.close();
+      await service.close();
       process.disconnect();
       return;
     }
@@ -73,7 +135,7 @@ if (process.argv[2] === "service") {
       cpu_ms: (used.user + used.system) / 1000,
     });
   });
-  process.send(address);
+  process.send(service.address);
 } else {
   const directory = mkdtempSync(join(tmpdir(), "starfleet-labeler-db-"));
   const database = join(directory, "scratch-labels.db");
@@ -148,15 +210,20 @@ if (process.argv[2] === "service") {
     const socket = new WebSocket(`${address.replace("http:", "ws:")}/xrpc/com.atproto.label.subscribeLabels${cursor}`);
     const frames = [];
     const binaryBytes = [];
+    const errors = [];
     socket.on("message", (data) => {
       const [header, body] = decodeFirst(data);
+      if (header.op === -1) {
+        errors.push(decode(body).error);
+        return;
+      }
       assert.deepEqual(header, { op: 1, t: "#labels" });
       frames.push(decode(body));
       binaryBytes.push(data.length);
     });
     sockets.push(socket);
     await once(socket, "open");
-    return { socket, frames, binaryBytes };
+    return { socket, frames, binaryBytes, errors };
   }
 
   async function waitFor(frames, count) {
@@ -185,13 +252,72 @@ if (process.argv[2] === "service") {
     }, signature));
   }
 
-  try {
+  async function closeSubscriptions(...subscriptions) {
+    await Promise.all(subscriptions.map(({ socket }) => {
+      const closed = once(socket, "close");
+      socket.close();
+      return closed;
+    }));
+  }
+
+  async function testReplayHandoff() {
+    const service = await start();
+    await run(service, "grant");
+    await run(service, "switch");
+    await run(service, "race-arm");
+    const snapshot = receive(service.child);
+    const caughtUp = await subscribe(service, "?cursor=0");
+    assert.deepEqual(await snapshot, { snapshot: "captured" });
+    await run(service, "race-write");
+    const durable = await query(service, "uriPatterns=*&cursor=3");
+    assert.equal(durable.cursor, "4");
+    assert.equal(durable.labels[0].uri, "did:web:race.example");
+    await run(service, "race-release");
+    await waitFor(caughtUp.frames, engine === "atcute" ? 4 : 3);
+    await run(service, "remove");
+    const expected = engine === "atcute" ? [1, 2, 3, 4, 5] : [1, 2, 3, 5];
+    await waitFor(caughtUp.frames, expected.length);
+    assert.deepEqual(caughtUp.frames.map(({ seq }) => seq), expected);
+    caughtUp.frames.flatMap(({ labels }) => labels).forEach(verifyLabel);
+    const retry = await subscribe(service, "?cursor=3");
+    await waitFor(retry.frames, 2);
+    assert.deepEqual(retry.frames.map(({ seq }) => seq), [4, 5]);
+    await closeSubscriptions(caughtUp, retry);
+
+    let overflow;
+    if (engine === "atcute") {
+      const live = await subscribe(service);
+      const closed = once(live.socket, "close");
+      await run(service, "burst-overflow");
+      await closed;
+      assert.deepEqual(live.errors, ["ConsumerTooSlow"]);
+      const lastProcessed = live.frames.at(-1)?.seq ?? 5;
+      const resumed = await subscribe(service, `?cursor=${lastProcessed}`);
+      await waitFor(resumed.frames, 105 - lastProcessed);
+      assert.deepEqual(
+        [...live.frames, ...resumed.frames].map(({ seq }) => seq),
+        Array.from({ length: 100 }, (_, i) => i + 6),
+      );
+      overflow = { error: live.errors[0], recovered_on_reconnect: resumed.frames.length };
+      await closeSubscriptions(resumed);
+    }
+    await stop(service);
+    console.log(JSON.stringify({
+      engine,
+      committed_while_paused: 4,
+      received_on_open_socket: expected,
+      received_on_reconnect_from_3: retry.frames.map(({ seq }) => seq),
+      overflow,
+    }, null, 2));
+  }
+
+  async function measure() {
     const service = await start();
     const live = await subscribe(service);
     const coldIdle = await run(service, "idle");
     const grant = await run(service, "grant");
     await waitFor(live.frames, 1);
-    assert.deepEqual(live.frames[0].labels.map(({ val, neg }) => [val, neg]), [[lieutenant, false]]);
+    assert.deepEqual(live.frames[0].labels.map(({ val, neg }) => [val, !!neg]), [[lieutenant, false]]);
     const { socket, frames } = live;
     const closed = once(socket, "close");
     socket.close();
@@ -201,7 +327,7 @@ if (process.argv[2] === "service") {
     await run(service, "remove");
     const beforeRestart = await query(service, `uriPatterns=${encodeURIComponent(subject)}`);
     assert.equal(beforeRestart.cursor, "4");
-    assert.deepEqual(beforeRestart.labels.map(({ val, neg }) => [val, neg]), [
+    assert.deepEqual(beforeRestart.labels.map(({ val, neg }) => [val, !!neg]), [
       [lieutenant, false], [lieutenant, true], [lieutenantCommander, false], [lieutenantCommander, true],
     ]);
     beforeRestart.labels.forEach(verifyLabel);
@@ -232,14 +358,12 @@ if (process.argv[2] === "service") {
     const page = await query(restarted, `uriPatterns=*&cursor=${finalSequence - 5}&limit=10`);
     assert.equal(page.cursor, String(finalSequence));
     assert.equal(page.labels.length, 5);
-    await Promise.all([resumed, backfill].map(({ socket }) => {
-      const closed = once(socket, "close");
-      socket.close();
-      return closed;
-    }));
+    assert.deepEqual([...live.errors, ...resumed.errors, ...backfill.errors], []);
+    await closeSubscriptions(resumed, backfill);
     await stop(restarted);
 
     console.log(JSON.stringify({
+      engine,
       node: process.version,
       startup_rss_mib: service.startup_rss_mib,
       cold_idle: coldIdle,
@@ -257,6 +381,11 @@ if (process.argv[2] === "service") {
       db_bytes_after_checkpoint: checkpointedDbBytes,
       checks: "signed user grant, rank switch, removal, public-write denial, query pagination, live stream, restart and cursor replay",
     }, null, 2));
+  }
+
+  try {
+    if (raceOnly) await testReplayHandoff();
+    else await measure();
   } finally {
     for (const socket of sockets) socket.terminate();
     for (const child of children) {

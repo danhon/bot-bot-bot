@@ -55,13 +55,36 @@ Skyware `@skyware/labeler@0.2.0` ran as one Node.js v22.23.5 process with a loca
 
 For an opt-in pilot, budget roughly 100 MiB of steady resident memory and about 240 bytes of label payload per event per subscriber, plus protocol overhead. Idle CPU was effectively zero. A 256 MiB service limit is an initial sizing estimate for the labeler, independent of the mention listener. At the recorded seven-day memory low of 3,627 MiB available, that cap would have left 3,371 MiB against the 1,536 MiB fleet reserve. The benchmark used a 512 MiB scope for the driver and service together. Service-level accounting, proxy overhead, many simultaneous subscribers, and public traffic need separate measurements. [Fleet memory headroom rule](https://github.com/danhon/reverse-proxy/blob/6c37659/docs-site/docs/services/conventions.md#mem-2)
 
-Skyware is archived. Its replay query can load the entire backlog in memory and sends that backlog before registering the live subscription. A write during that handoff can be missed. Check this handoff, negations, and real Bluesky rendering before putting a fleet service online. The slimmer Go `bsky-watch/labeler` supports SQLite and cursor-backed streaming, but its query endpoint lacks wildcards and pagination. The current Rust Cairn service uses PostgreSQL. For a maintained embedded implementation, `@atcute/labeler` provides signing, negation, and paginated subscription replay. It needs a persistent SQLite store, HTTP query route and service wrapper. Its footprint has yet to be measured on ubuntuplex. [Skyware archive](https://github.com/skyware-js/labeler) · [Skyware replay source](https://github.com/skyware-js/labeler/blob/717ea8d0928ac35b1955855450bbd58d5c1c559c/src/LabelerServer.ts#L437-L499) · [Go query source](https://github.com/bsky-watch/labeler/blob/main/server/query.go) · [Cairn](https://github.com/skydeval/cairn-mod#readme) · [atcute labeler library](https://tangled.org/mary.my.id/atcute/tree/trunk/packages/servers/labeler)
+Skyware is archived. Its replay query can load the entire backlog into memory and sends those events before registering the live subscription. The local atcute comparison below reproduces the resulting delivery gap. The slimmer Go `bsky-watch/labeler` supports SQLite and cursor-backed streaming with exact-match queries. The current Rust Cairn service uses PostgreSQL. [Skyware archive](https://github.com/skyware-js/labeler) · [Skyware replay source](https://github.com/skyware-js/labeler/blob/717ea8d0928ac35b1955855450bbd58d5c1c559c/src/LabelerServer.ts#L437-L499) · [Go query source](https://github.com/bsky-watch/labeler/blob/main/server/query.go) · [Cairn](https://github.com/skydeval/cairn-mod#readme)
 
-To reproduce on Linux with Node.js 22, copy [the disposable benchmark](../prototype/skyware-labeler-bench.mjs) into an empty working directory and run the following. Set `SKYWARE_BENCH_SUBJECTS=500` for the larger run.
+### atcute with SQLite on ubuntuplex
+
+The local prototype used `@atcute/labeler@1.0.2`, Node.js v22.23.5, its embedded `node:sqlite` module, and a small HTTP and WebSocket wrapper. One process owns labels and subscribers. The store appends signed events in a transaction with WAL and maintains a durable SQLite sequence. The transport serves read-only localhost queries and subscriptions. The benchmark verified signed grants, rank switches and removals, plus query pagination and restart replay. Node 22 marked its SQLite API experimental. [atcute labeler library](https://tangled.org/mary.my.id/atcute/tree/trunk/packages/servers/labeler) · [SQLite in Node 22](https://nodejs.org/download/release/v22.18.0/docs/api/sqlite.html)
+
+**Replay test.** Pause each implementation after it captures a replay snapshot, commit sequence 4 while paused, then publish sequence 5 after replay resumes. Skyware delivered `1, 2, 3, 5` to the open subscriber. atcute delivered `1, 2, 3, 4, 5` exactly once and in order. Both delivered `4, 5` on reconnect from the earlier cursor 3. atcute attaches its live listener before the final SQLite read and skips queued duplicates already read from SQLite. The result covers a single labeler process. Live wakeups are in-process, and the final read after paginated catch-up requests all remaining rows. [Skyware replay source](https://github.com/skyware-js/labeler/blob/717ea8d0928ac35b1955855450bbd58d5c1c559c/src/LabelerServer.ts#L437-L499) · [atcute 1.0.2 replay source](https://unpkg.com/@atcute/labeler@1.0.2/dist/internal/outbox.js)
+
+A separate test committed 100 events in one atcute batch. The 64-event live buffer overflowed and the server closed that subscriber with `ConsumerTooSlow`. Reconnecting from the last processed cursor recovered all 100 events in order. Use a single owner for the database and publisher. Keep writes paced, and check reconnects and a long historical replay before opening the public endpoint. [atcute 1.0.2 buffer source](https://unpkg.com/@atcute/labeler@1.0.2/dist/internal/async-buffer.js) · [AT Protocol event stream](https://atproto.com/specs/event-stream)
+
+**Matched load comparison.** Both engines ran sequentially on ubuntuplex with one localhost subscriber and one durable write per event. RSS and CPU are for the service process. Each workload had one sample per engine. The 512 MiB test scope covered both the service and driver. The comparison includes the different HTTP servers, SQLite drivers, schemas and signing libraries.
+
+| December 3 measurement | Skyware 400 | atcute 400 | Skyware 2,000 | atcute 2,000 |
+| --- | ---: | ---: | ---: | ---: |
+| RSS at startup | 88 MiB | 75 MiB | 88 MiB | 75 MiB |
+| Peak RSS through full replay | 91 MiB | 75 MiB | 97 MiB | 80 MiB |
+| Warm idle CPU, 12 s sample, share of one core | 0.006% | 0.373% | 0.006% | 0.011% |
+| Burst CPU time | 1.18 s | 0.89 s | 4.90 s | 3.32 s |
+| Burst elapsed time | 2.38 s | 2.24 s | 12.97 s | 11.31 s |
+| Full replay elapsed time | 68 ms | 57 ms | 155 ms | 196 ms |
+| Full replay payload | 95 KiB | 94 KiB | 476 KiB | 471 KiB |
+| Database after checkpoint | 92 KiB | 136 KiB | 396 KiB | 600 KiB |
+
+For Starfleet's opt-in pilot, atcute is the better candidate. The larger sample used 17 MiB less peak RSS and about one-third less burst CPU. Its prototype database used 204 KiB more after checkpointing, and its full replay took 41 ms longer in the larger sample. Keep 256 MiB as an initial service budget until the public proxy, authentication, real AppView ingestion, and concurrent subscribers can be measured.
+
+To reproduce on Linux with Node.js 22, copy [the disposable benchmark](../prototype/skyware-labeler-bench.mjs) and [the atcute SQLite adapter](../prototype/atcute-labeler-sqlite.mjs) into an empty directory. Set `SKYWARE_BENCH_SUBJECTS=500` for 2,000 events and `LABELER_BENCH_RACE=1` for the replay race. The default engine is `skyware`.
 
 ```sh
-npm install --ignore-scripts --no-audit --no-fund --save-exact @skyware/labeler@0.2.0 @atcute/cbor@2.3.8 ws@8.23.1
-systemd-run --user --scope -p MemoryMax=512M -p MemorySwapMax=0 timeout 75s node skyware-labeler-bench.mjs
+npm install --ignore-scripts --no-audit --no-fund --save-exact @skyware/labeler@0.2.0 @atcute/labeler@1.0.2 @atcute/crypto@2.4.4 @atcute/cbor@2.3.8 ws@8.23.1
+LABELER_BENCH_ENGINE=atcute systemd-run --user --scope -p MemoryMax=512M -p MemorySwapMax=0 nice -n 10 timeout 80s node skyware-labeler-bench.mjs
 ```
 
 ### Ozone load on ubuntuplex

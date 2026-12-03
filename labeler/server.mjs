@@ -1,0 +1,100 @@
+import { once } from "node:events";
+import { chmod, mkdir, readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { dirname } from "node:path";
+import { startAtcute } from "./atcute-labeler-sqlite.mjs";
+
+const didPattern = /^did:(?:plc:[a-z2-7]{24}|web:[a-zA-Z0-9._:%-]+)$/;
+const issuer = process.env.LABELER_DID;
+const { LABELER_KEY_FILE, LABELER_DB, LABELER_WRITE_SOCKET, LABELER_POLICIES } = process.env;
+const port = Number(process.env.PORT ?? 3000);
+if (!didPattern.test(issuer ?? "") || !LABELER_KEY_FILE || !LABELER_DB || !LABELER_WRITE_SOCKET ||
+    !LABELER_POLICIES || !Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error("Set LABELER_DID, LABELER_KEY_FILE, LABELER_DB, LABELER_WRITE_SOCKET, LABELER_POLICIES and a valid PORT");
+}
+const signingKey = (await readFile(LABELER_KEY_FILE, "utf8")).trim();
+if (!/^[\da-f]{64}$/i.test(signingKey)) throw new Error("The label signing key must contain 32 hex-encoded bytes");
+const policies = JSON.parse(await readFile(LABELER_POLICIES, "utf8"));
+const values = new Set(policies.labelValues);
+if (!values.size || ![...values].every(value => /^[a-z-]{1,100}$/.test(value))) {
+  throw new Error("The label policy file must declare the pilot values");
+}
+
+const labeler = await startAtcute({
+  issuer, database: LABELER_DB, signingKey, port,
+  host: process.env.HOST ?? "127.0.0.1",
+  revision: process.env.GIT_SHA ?? "dev",
+});
+let pendingWrite = Promise.resolve();
+
+async function assign(did, value) {
+  const previous = labeler.store.lastLabel(did);
+  const current = previous && !previous.neg ? previous.val : null;
+  if (value === current) return { changed: false, value };
+  const lastTimestamp = previous ? Date.parse(previous.cts) : 0;
+  const issuedAt = new Date(Math.max(Date.now(), lastTimestamp + 1)).toISOString();
+  const operations = [];
+  if (current) operations.push({ uri: did, value: current, negate: true, issuedAt });
+  if (value) operations.push({ uri: did, value, issuedAt });
+  await labeler.publish(operations);
+  return { changed: true, value };
+}
+
+await mkdir(dirname(LABELER_WRITE_SOCKET), { recursive: true, mode: 0o700 });
+const control = createServer({ requestTimeout: 5_000 }, async (request, response) => {
+  response.setHeader("Content-Type", "application/json");
+  if (request.method !== "PUT" || request.url !== "/assignment") {
+    response.writeHead(404).end('{"error":"NotFound"}');
+    return;
+  }
+  let assignment;
+  try {
+    const chunks = [];
+    let bytes = 0;
+    for await (const chunk of request) {
+      bytes += chunk.length;
+      if (bytes > 2048) {
+        response.writeHead(413).end('{"error":"PayloadTooLarge"}');
+        return;
+      }
+      chunks.push(chunk);
+    }
+    assignment = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    response.writeHead(400).end('{"error":"InvalidRequest"}');
+    return;
+  }
+  const { did, value } = assignment ?? {};
+  if (typeof did !== "string" || did.length > 256 || !didPattern.test(did) ||
+      (value !== null && !values.has(value))) {
+    response.writeHead(400).end('{"error":"InvalidAssignment"}');
+    return;
+  }
+  const result = pendingWrite.then(() => assign(did, value));
+  pendingWrite = result.catch(() => {});
+  try {
+    response.end(JSON.stringify(await result));
+  } catch (error) {
+    console.error("Could not persist an assignment", error.name);
+    response.writeHead(500).end('{"error":"InternalServerError"}');
+  }
+});
+
+try {
+  const listening = once(control, "listening");
+  control.listen(LABELER_WRITE_SOCKET);
+  await listening;
+  await chmod(LABELER_WRITE_SOCKET, 0o600);
+} catch (error) {
+  control.close();
+  await labeler.close();
+  throw error;
+}
+console.info(`Label service started on port ${port}`);
+
+process.once("SIGTERM", async () => {
+  const closed = once(control, "close");
+  control.close();
+  await closed;
+  await labeler.close();
+});

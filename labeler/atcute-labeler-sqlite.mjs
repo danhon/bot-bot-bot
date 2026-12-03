@@ -1,4 +1,4 @@
-// Local-only benchmark adapter for @atcute/labeler. Runs on Node.js 22.
+// SQLite-backed label service and benchmark adapter. Runs on Node.js 22.
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
@@ -22,6 +22,7 @@ class SqliteLabelStore {
     `);
     this.insert = this.db.prepare("INSERT INTO labels (uri, payload) VALUES (?, ?)");
     this.latest = this.db.prepare("SELECT MAX(seq) AS seq FROM labels");
+    this.latestForSubject = this.db.prepare("SELECT payload FROM labels WHERE uri = ? ORDER BY seq DESC LIMIT 1");
     this.events = this.db.prepare("SELECT seq, payload FROM labels WHERE seq > ? ORDER BY seq LIMIT ?");
   }
 
@@ -52,6 +53,11 @@ class SqliteLabelStore {
     }));
   }
 
+  lastLabel(uri) {
+    const row = this.latestForSubject.get(uri);
+    return row ? decode(row.payload) : null;
+  }
+
   query(uriPatterns, after, limit) {
     const bindings = [after];
     const filters = [];
@@ -77,30 +83,36 @@ function frame(header, body) {
   return Buffer.concat([encode(header), encode(body)]);
 }
 
-export async function startAtcute({ issuer, database, signingKey }) {
+export async function startAtcute({ issuer, database, signingKey, host = "127.0.0.1", port = 0, revision = "dev" }) {
   const store = new SqliteLabelStore(database);
   const key = await Secp256k1PrivateKey.importRaw(Buffer.from(signingKey, "hex"));
   const labeler = new Labeler({ serviceDid: issuer, signingKey: key, store });
   const server = createServer((request, response) => {
     const url = new URL(request.url, "http://127.0.0.1");
     response.setHeader("Content-Type", "application/json");
-    if (request.method === "GET" && url.pathname === "/xrpc/_health") {
-      response.end("{}");
+    if (request.method === "GET" && ["/healthz", "/xrpc/_health"].includes(url.pathname)) {
+      response.end(JSON.stringify({ status: "ok", build_sha: revision }));
     } else if (request.method === "GET" && url.pathname === "/xrpc/com.atproto.label.queryLabels") {
       const cursor = Number(url.searchParams.get("cursor") ?? 0);
       const limit = Number(url.searchParams.get("limit") ?? 50);
-      if (!Number.isSafeInteger(cursor) || cursor < 0 || !Number.isInteger(limit) || limit < 1 || limit > 250) {
+      const patterns = url.searchParams.getAll("uriPatterns");
+      if (!Number.isSafeInteger(cursor) || cursor < 0 || !Number.isInteger(limit) || limit < 1 || limit > 250 ||
+          patterns.length > 100 || patterns.some(pattern => pattern.slice(0, -1).includes("*"))) {
         response.writeHead(400).end('{"error":"InvalidRequest"}');
         return;
       }
-      response.end(JSON.stringify(store.query(url.searchParams.getAll("uriPatterns"), cursor, limit)));
+      const sources = url.searchParams.getAll("sources");
+      const result = sources.length && !sources.includes(issuer)
+        ? { labels: [] }
+        : store.query(patterns, cursor, limit);
+      response.end(JSON.stringify(result));
     } else if (request.method === "POST" && url.pathname === "/xrpc/tools.ozone.moderation.emitEvent") {
       response.writeHead(401).end('{"error":"AuthRequired"}');
     } else {
       response.writeHead(404).end('{"error":"NotFound"}');
     }
   });
-  const webSockets = new WebSocketServer({ server, path: "/xrpc/com.atproto.label.subscribeLabels" });
+  const webSockets = new WebSocketServer({ server, path: "/xrpc/com.atproto.label.subscribeLabels", maxPayload: 1024 });
   webSockets.on("connection", async (socket, request) => {
     const query = new URL(request.url, "http://127.0.0.1").searchParams;
     const cursor = query.has("cursor") ? Number(query.get("cursor")) : undefined;
@@ -127,15 +139,16 @@ export async function startAtcute({ issuer, database, signingKey }) {
     }
   });
   const listening = once(server, "listening");
-  server.listen(0, "127.0.0.1");
+  server.listen(port, host);
   await listening;
   return {
-    address: `http://127.0.0.1:${server.address().port}`,
+    address: `http://${host}:${server.address().port}`,
     store,
     publish: (operations) => labeler.applyLabels(operations),
     checkpoint: () => store.db.exec("PRAGMA wal_checkpoint(TRUNCATE)"),
     close: async () => {
       const closed = once(server, "close");
+      for (const socket of webSockets.clients) socket.terminate();
       webSockets.close();
       server.close();
       await closed;

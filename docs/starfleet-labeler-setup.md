@@ -14,6 +14,14 @@ The dedicated account `@vlg-labeler.bsky.social` resolves to `did:plc:cdoit3uhk7
 
 After the TXT record resolves, change the account handle in Bluesky and verify that both the handle lookup and the DID document agree. Put the service behind the fleet proxy with public label queries and WebSocket subscriptions, and keep the administrative writer private. The public route needs a service issue and the fleet's `fleet-ok: internet` approval. Verify certificate issuance and a WebSocket upgrade before adding the service endpoint to the DID. [Fleet public route requirements](https://github.com/danhon/reverse-proxy/blob/main/docs-site/docs/services/conventions.md#net-5) · [Handle resolution](https://atproto.com/specs/handle)
 
+Gandi's three authoritative nameservers and Cloudflare returned all three records on December 3, 2026. Bluesky's entryway returned the expected DID for the custom handle. In the Bluesky account, use Settings → Account → Handle → I have my own domain, enter `labeler.verylittlegravitas.com`, and choose **Verify DNS Record**. [Bluesky's domain-handle guide](https://bsky.social/about/blog/4-28-2023-domain-handle-tutorial)
+
+## Private service
+
+The Compose file in `labeler/` stages the atcute service with a 256 MiB memory cap and no host port. It reads the DID and file locations from the local environment. Its SQLite database persists in the `label-data` volume. The generated policies and signing key are mounted read-only. The public listener serves label queries and WebSocket subscriptions. The opt-in assignment writer accepts `PUT /assignment` over a mode-600 Unix socket only. Its JSON body is `{"did":"<subject DID>","value":"<label identifier>"}`. Set `value` to `null` to remove the assignment. The service validates values against the policy and commits both events of a rank switch together. A repeated assignment is idempotent.
+
+The localhost smoke test used a throwaway key and synthetic accounts. It verified that the public listener denies a write, the private socket has mode 600, simultaneous identical requests create a single assignment, rank switching negates the old value, and removal works after restart. Public ingress and AppView ingestion are separate deployment checks.
+
 ## Declare the pilot labels
 
 Generate the pilot policy from the shipped grammar with `uv run --locked python prototype/refresh_tracery_examples.py --label-policies`. It emits the five job titles and six rank-and-job values in the preview. The labels use informational severity and no blurring. The final copy and rendering can be checked with a subscriber before opening self-service. [Bluesky label declaration](https://github.com/bluesky-social/bsky-docs/blob/main/docs/advanced-guides/moderation.md#labeler-declarations)

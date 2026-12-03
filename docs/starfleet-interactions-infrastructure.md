@@ -80,11 +80,11 @@ A separate test committed 100 events in one atcute batch. The 64-event live buff
 
 For Starfleet's opt-in pilot, atcute is the better candidate. The larger sample used 17 MiB less peak RSS and about one-third less burst CPU. Its prototype database used 204 KiB more after checkpointing, and its full replay took 41 ms longer in the larger sample. Keep 256 MiB as an initial service budget until the public proxy, authentication, real AppView ingestion, and concurrent subscribers can be measured.
 
-To reproduce on Linux with Node.js 22, copy [the disposable benchmark](../prototype/skyware-labeler-bench.mjs) and [the atcute SQLite adapter](../prototype/atcute-labeler-sqlite.mjs) into an empty directory. Set `SKYWARE_BENCH_SUBJECTS=500` for 2,000 events and `LABELER_BENCH_RACE=1` for the replay race. The default engine is `skyware`.
+To reproduce on Linux with Node.js 22, copy [the disposable benchmark](../prototype/skyware-labeler-bench.mjs) into a `prototype/` directory and [the atcute SQLite adapter](../labeler/atcute-labeler-sqlite.mjs) into a sibling `labeler/` directory. Run the commands from their parent directory. Set `SKYWARE_BENCH_SUBJECTS=500` for 2,000 events and `LABELER_BENCH_RACE=1` for the replay race. The default engine is `skyware`.
 
 ```sh
 npm install --ignore-scripts --no-audit --no-fund --save-exact @skyware/labeler@0.2.0 @atcute/labeler@1.0.2 @atcute/crypto@2.4.4 @atcute/cbor@2.3.8 ws@8.23.1
-LABELER_BENCH_ENGINE=atcute systemd-run --user --scope -p MemoryMax=512M -p MemorySwapMax=0 nice -n 10 timeout 80s node skyware-labeler-bench.mjs
+LABELER_BENCH_ENGINE=atcute systemd-run --user --scope -p MemoryMax=512M -p MemorySwapMax=0 nice -n 10 timeout 80s node prototype/skyware-labeler-bench.mjs
 ```
 
 ### Ozone load on ubuntuplex

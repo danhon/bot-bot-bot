@@ -38,7 +38,7 @@ if (process.argv[2] === "service") {
 
   let service;
   if (engine === "atcute") {
-    const { startAtcute } = await import("./atcute-labeler-sqlite.mjs");
+    const { startAtcute } = await import("../labeler/atcute-labeler-sqlite.mjs");
     service = await startAtcute({ issuer, database, signingKey });
     if (raceOnly) {
       const list = service.store.listLabelEvents.bind(service.store);

@@ -67,6 +67,8 @@
     border: 1px solid var(--edge); border-radius: .5rem; cursor: pointer; font-size: .89rem; }
   .role:has(:checked) { border-color: var(--accent); background: #1a303a; }
   .role input { margin: .23rem .05rem 0 0; flex: none; }
+  .role-rank { display: block; color: var(--quiet); font-size: .78rem; }
+  .role-name { display: block; font-weight: 650; }
   input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); }
   .actions { display: flex; flex-wrap: wrap; gap: .45rem; margin: 1rem 0; }
   .viewer { display: flex; align-items: center; gap: .45rem; font-size: .87rem; color: var(--quiet); }
@@ -126,11 +128,11 @@
   <section id="pane-labels" class="sheet" role="tabpanel" aria-labelledby="tab-labels">
     <div class="controls">
       <h2>Request a job label</h2>
-      <p class="lede">Pick a role for your own profile, or ask Personnel to assign one.</p>
+      <p class="lede">Choose a rank and job for your own profile, or ask Personnel to assign one.</p>
       <label class="caption" for="label-profile">Requesting profile</label>
       <select id="label-profile"></select>
       <fieldset>
-        <legend>Choose a role</legend>
+        <legend>Choose an assignment</legend>
         <div class="roles" id="label-roles"></div>
       </fieldset>
       <div class="actions">
@@ -151,7 +153,10 @@
         <p class="note" id="label-visibility"></p>
       </div>
       <p class="feedback" id="label-feedback" role="status"></p>
-      <dl><dt>Assigned role</dt><dd id="label-state"></dd></dl>
+      <dl>
+        <dt>Assignment</dt><dd id="label-state"></dd>
+        <dt>Label value</dt><dd><code id="label-value"></code></dd>
+      </dl>
       <ol class="events" id="label-events" aria-label="Recent label actions"></ol>
     </div>
   </section>
@@ -233,7 +238,7 @@
     <details>
       <summary>How these examples map to Bluesky</summary>
       <ul>
-        <li>Role badges are account labels a viewer can opt in to see. The demo keeps one role per account and removes the old label before applying a different one. <a href="https://atproto.com/guides/labels-tutorial">AT Protocol labeler guide</a></li>
+        <li>Each rank-and-job pair is a distinct account label a viewer can opt in to see. The demo removes the old label before applying a different assignment. <a href="https://atproto.com/guides/labels-tutorial">AT Protocol labeler guide</a></li>
         <li>The reply example checks for a mention facet addressed to the bot and remembers the incoming post. <a href="https://atproto.com/guides/bot-tutorial">AT Protocol bot guide</a></li>
         <li>The activity example matches a few job-related terms in the selected posts. It falls back to a normal vacancy when the posts point to several roles or give too little evidence.</li>
       </ul>
@@ -273,17 +278,30 @@ const vacancies = [
   "Temporary position: Combadge Haptics (Vulcan Onboarding Experience) Technician in Internal Affairs, deployed to 40 Eridani A Starfleet Construction Yards. #StarfleetCareers #StarfleetRecruitment #StarfleetMiracleWorkers"
 ];
 const roles = [
-  {id: "engineer", name: "Impulse Engineer", terms: ["firmware", "diagnostics", "engine", "engineering", "power grid", "repair"],
+  {id: "impulse-engineer", name: "Impulse Engineer", ranks: ["lt"], terms: ["firmware", "diagnostics", "engine", "engineering", "power grid", "repair"],
     vacancy: vacancies[0]},
-  {id: "science", name: "Survey Scientist", terms: ["telescope", "star chart", "survey", "observatory", "jupiter", "moons"],
+  {id: "survey-scientist", name: "Survey Scientist", ranks: ["lt", "ltcmdr"], terms: ["telescope", "star chart", "survey", "observatory", "jupiter", "moons"],
     vacancy: "Now hiring: Planetary Survey Scientist aboard USS Intrepid. Experience with star charts, night observations and instruments that disagree is required. #JoinStarfleet"},
-  {id: "medical", name: "Field Medic", terms: ["first aid", "triage", "clinic", "field station", "emergency drill"],
+  {id: "field-medic", name: "Field Medic", ranks: ["ens"], terms: ["first aid", "triage", "clinic", "field station", "emergency drill"],
     vacancy: "Temporary position: Field Medic on Starbase 234. Maintain the away team's field station and lead triage drills when the transporter is down. #JoinStarfleet"},
-  {id: "operations", name: "Quartermaster", terms: ["inventory", "dispatch", "cargo", "logistics", "supply"],
+  {id: "quartermaster", name: "Quartermaster", ranks: ["cmdr"], terms: ["inventory", "dispatch", "cargo", "logistics", "supply"],
     vacancy: "New job posting: Cargo Quartermaster at Deep Space 5. Reconcile the cargo manifest before the next supply convoy. Familiarity with replicator requisitions preferred. #JoinStarfleet"},
-  {id: "comms", name: "Combadge Technician", terms: ["solder", "radio", "antenna", "signal", "shortwave", "combadge"],
+  {id: "combadge-technician", name: "Combadge Technician", ranks: ["ltjg"], terms: ["solder", "radio", "antenna", "signal", "shortwave", "combadge"],
     vacancy: vacancies[2]}
 ];
+const rankNames = {
+  ens: "Ensign",
+  ltjg: "Lieutenant Junior Grade",
+  lt: "Lieutenant",
+  ltcmdr: "Lieutenant Commander",
+  cmdr: "Commander"
+};
+const jobLabels = roles.flatMap(role => role.ranks.map(rank => ({
+  name: role.name,
+  rank: rankNames[rank],
+  title: rankNames[rank] + " · " + role.name,
+  value: "sf-" + rank + "-" + role.id
+})));
 const requester = {
   transfer: {id: "post-transfer", profile: profiles[0], to: STARFLEET_DID, vacancy: 0,
     text: "@joinstarfleet.bsky.social I’m looking for a transfer. What’s open?"},
@@ -297,10 +315,10 @@ const requester = {
 };
 
 function labelActions(previous, next) {
-  if (previous === next) return [];
+  if (previous?.value === next?.value) return [];
   const actions = [];
-  if (previous) actions.push("Removed " + previous.name);
-  if (next) actions.push("Applied " + next.name);
+  if (previous) actions.push("Removed " + previous.title);
+  if (next) actions.push("Applied " + next.title);
   return actions;
 }
 
@@ -334,7 +352,6 @@ function matchPosts(posts) {
 const byId = id => document.getElementById(id);
 const setText = (id, text) => { byId(id).textContent = text; };
 const profileFor = id => profiles.find(profile => profile.id === id) || profiles[0];
-const roleFor = id => roles.find(role => role.id === id);
 const labelState = new Map();
 const labelHistory = new Map();
 const replies = new Map();
@@ -347,15 +364,24 @@ const graphemes = text => segmenter ? [...segmenter.segment(text)].length : [...
 for (const id of ["label-profile", "activity-profile"]) {
   for (const profile of profiles) byId(id).add(new Option(profile.name + " · @" + profile.handle, profile.id));
 }
-roles.forEach((role, index) => {
+jobLabels.forEach((job, index) => {
   const label = document.createElement("label");
   label.className = "role";
   const radio = document.createElement("input");
   radio.type = "radio";
   radio.name = "label-role";
-  radio.value = role.id;
+  radio.value = job.value;
+  radio.setAttribute("aria-label", job.title);
   radio.checked = index === 0;
-  label.append(radio, role.name);
+  const details = document.createElement("span");
+  const rank = document.createElement("span");
+  rank.className = "role-rank";
+  rank.textContent = job.rank;
+  const name = document.createElement("span");
+  name.className = "role-name";
+  name.textContent = job.name;
+  details.append(rank, name);
+  label.append(radio, details);
   byId("label-roles").append(label);
 });
 
@@ -381,11 +407,12 @@ function renderLabels() {
   setText("label-name", profile.name);
   setText("label-handle", "@" + profile.handle);
   byId("label-chip-line").hidden = !role || !subscribed;
-  setText("label-chip", role?.name || "");
+  setText("label-chip", role?.title || "");
   setText("label-visibility", !role ? "This profile has no job badge."
     : subscribed ? "Visible to this subscriber." : "The role is assigned, but this viewer is not subscribed.");
   setText("label-feedback", labelFeedback);
-  setText("label-state", role?.name || "None");
+  setText("label-state", role?.title || "None");
+  setText("label-value", role?.value || "None");
   const actions = labelHistory.get(profile.id) || [];
   byId("label-events").replaceChildren(...actions.slice(-4).reverse().map(action => {
     const item = document.createElement("li");
@@ -401,11 +428,13 @@ byId("label-profile").addEventListener("change", () => {
   renderLabels();
 });
 byId("label-apply").addEventListener("click", () => {
-  changeLabel(roleFor(document.querySelector("[name=label-role]:checked").value));
+  const choice = document.querySelector("[name=label-role]:checked").value;
+  changeLabel(jobLabels.find(job => job.value === choice));
 });
 byId("label-assign").addEventListener("click", () => {
   const profile = profileFor(byId("label-profile").value);
-  const choices = roles.filter(role => role !== labelState.get(profile.id));
+  const previous = labelState.get(profile.id);
+  const choices = jobLabels.filter(job => job.value !== previous?.value);
   changeLabel(choices[Math.floor(Math.random() * choices.length)]);
 });
 byId("label-remove").addEventListener("click", () => changeLabel(undefined));

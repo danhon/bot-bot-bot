@@ -63,3 +63,9 @@ expired access tokens. Session files under `~/.local/state/bot-bot-bot/sessions`
 contain bearer credentials. Keep them private and include only the posting
 ledger in fleet state backups. If the ledger is lost, inspect the current
 slot on the timeline and wait for the next UTC slot before resuming.
+
+## Pilot replies and job claims
+
+The [Starfleet Jobs pilot guide](docs/starfleet-claims-pilot.md) covers the
+allowlisted mention listener, private label writer, offline dry run and live
+activation prerequisites.

@@ -1,0 +1,91 @@
+# Starfleet Jobs reply and claim pilot
+
+The pilot serves explicitly configured, consenting account DIDs. A tester mentions
+Starfleet Jobs with one of these requests.
+
+- `@joinstarfleet.bsky.social claim <job-code>` grants the selected fictional job to the author.
+- `@joinstarfleet.bsky.social switch <job-code>` replaces the author's current job.
+- `@joinstarfleet.bsky.social remove` clears it.
+- An ordinary mention gets a generated Starfleet Jobs vacancy.
+
+Use a code from the current approved job catalog. The pilot validates the bot's
+DID in the mention facet and uses the post author's DID as the label subject.
+Requests and replies are public posts, and the labeler distributes the signed job
+label to its subscribers. Tell each tester this before adding their DID. Replies
+carry no hashtags.
+
+## Process boundaries
+
+`listen` uses Jetstream v2 with the consenting DIDs as the author filter. It
+persists the inbox entry and inclusive resume cursor together in SQLite.
+Duplicate post URIs, replayed events and self-mentions are ignored. An edit or
+deletion cancels a request that is still queued.
+
+`work` re-reads the eligible post via authenticated AppView and checks its author,
+CID, mention and reply permissions. It then uses the private Unix assignment
+socket and the existing fleet publisher. The publisher session lock and
+per-inbox worker lock keep refreshes and requests serialized. Keep the scheduled
+publisher's session directory shared with this worker. Queue entries retain
+post references and generated reply text for reconciliation. The SQLite file is
+owner-only.
+
+A new post can take a short time to index. The worker retries a temporarily
+missing view for up to 30 seconds and expires queued requests after 15 minutes.
+Label assignment retries apply the same value and stay ahead of later requests.
+Keep manual label writes for a pilot account paused while its claim is queued.
+An interrupted reply enters reconciliation. If the exact direct reply is
+visible in its thread, the worker records the reply URI. Other uncertain replies
+are parked as `unknown` for operator inspection instead of being sent again.
+
+## Offline verification
+
+Run the tests with an isolated checkout and synthetic records.
+
+```sh
+uv run --locked python -m unittest discover -s tests -p 'test_starfleet_claims*.py' -v
+```
+
+For a separate fixture, supply a JSON object with a Jetstream `events` array and
+a `threads` object keyed by post AT-URI. Each value in `threads` is an AppView
+`getPostThread` response. Set the optional `now` to an ISO UTC timestamp matching
+the synthetic event times. The dry run prints JSON lines for would-be assignments
+and replies and uses a temporary inbox.
+
+```sh
+uv run --locked python starfleet_claims.py \
+  --bot-did "$bot_did" --allow-did "$tester_did" \
+  dry-run --policy "$job_policy" fixture.json
+```
+
+## Before live activation
+
+Use the policy file supplied to the running labeler so both processes agree on
+the published job codes. The default assignment socket lives in the container's
+private tmpfs. The host worker needs a bind-mounted private runtime directory
+with matching owner UIDs or a colocated worker that shares the socket. Keep the
+socket mode at `0600`. The signer and bot password remain in their existing
+separate services. A host bind mount should use a dedicated owner-only
+directory. If the labeler exits uncleanly, check that no process is listening
+before removing a stale socket in that directory.
+
+After verifying the private socket, current bot identity, policy path and
+consent list, give both processes the same inbox and Jetstream origin. Only the
+worker needs the existing bot account environment.
+
+```sh
+uv run --locked python starfleet_claims.py \
+  --bot-did "$bot_did" --allow-did "$tester_did" --inbox "$pilot_inbox" listen
+
+uv run --locked python starfleet_claims.py \
+  --bot-did "$bot_did" --allow-did "$tester_did" --inbox "$pilot_inbox" \
+  work --follow --socket "$assignment_socket" --policy "$job_policy" \
+  --session-dir "$publisher_state"
+```
+
+The tester should claim, switch and remove a job, then try an ordinary mention.
+Check the signed label in Bluesky Web and mobile with a subscribed test viewer.
+Stop and restart the listener and worker between test requests and check that
+each request produces one reply. Review any `unknown` rows and their threads
+before widening the allowlist. If a disconnect exceeds Jetstream's bounded
+replay window, preserve the inbox and inspect the gap before returning to live
+intake. [Jetstream resume rules](https://bsky.network/docs/jetstream/#resuming-where-you-left-off)

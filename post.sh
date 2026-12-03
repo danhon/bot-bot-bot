@@ -1,5 +1,5 @@
-#!/bin/zsh
+#!/bin/sh
+set -eu
 
-/home/danhon/.local/bin/uv run bot.py
-# /home/danhon/.local/bin/uv run bluesky_thread.py
-
+cd "$(dirname "$0")"
+exec .venv/bin/python bot.py "$@"

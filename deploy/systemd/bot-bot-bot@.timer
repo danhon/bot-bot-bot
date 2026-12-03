@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily Bluesky post for %i
+
+[Timer]
+OnCalendar=*-*-* 17:00:00 UTC
+Unit=bot-bot-bot@%i.service
+
+[Install]
+WantedBy=timers.target

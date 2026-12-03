@@ -1,42 +1,56 @@
-# Tracery Bluesky and Mastodon Bot
+# Star Trek Tracery bots
 
-Hi, here's a way to post a simple tracery bot to bluesky and mastodon. It is terrible and stupid.
+- **Starfleet Jobs** (`starfleet-jobs`) posts fictional Starfleet vacancy ads.
+- **Star Trek: Grand Designs** (`grand-designs`) posts invented renovation episodes, with replies where the grammar marks a thread.
 
-This repo is forked from [Bluesky Python Bot](https://github.com/skygaze-ai/bot-python) and uses the [Mastodon Python API wrapper](https://github.com/halcy/Mastodon.py?tab=readme-ov-file).
+## Preview and test
 
-## Using this
+Install with uv. A preview uses the same grammar and text limits as publishing and needs no account credentials.
 
-Completely at your own risk. You'll need uv, and then all you need to do is:
-uv run bot.py
+```sh
+uv sync --locked --python 3.13
+uv run --locked python bot.py preview starfleet-jobs
+uv run --locked python bot.py preview grand-designs
+make test
+```
 
-if you want there's also a shell script, post.sh that you can use with your crontab if you want? 
+The [generation research](docs/tracery-generation-research.md) describes the grammar and publishing boundaries and compares them with the other fleet bots.
 
-### setup
-Copy .env.example into .env and 
+## Set up each Bluesky account
 
-* stick in what's needed to access your bluesky and mastodon account.
-* supply a directory if you want to put your tracery json grammars somewhere other than grammars/.
+Read the [Bluesky account guide](docs/platform-research.md) before choosing a handle or issuing an app password. The old checkout exposed credentials, so resolve [fleet issue #169](https://github.com/danhon/reverse-proxy/issues/169) before placing new secrets on the host.
 
-in bot.py you'll need to set your grammars file if you don't want to inadvertently end up with posting star trek job listings.
+Create a private `.env` from the example and set the handle and app password for the first eligible bot. The other account can be configured independently.
 
-### weird stuff
+```sh
+(umask 077; set -C; cat .env.example > .env)
+```
 
-so when we generate a tracery post, we'll actually do it twice because bluesky has a different character limit than mastodon.
+Set the account variables, then verify the identity.
 
-when you call generate_posts() you'll get a dict back with a ["long"] post and a ["short"] post. The short one is less than 260 characters or whatever, and is done in a stupid way.
+```sh
+uv run --locked --env-file .env python bot.py whoami starfleet-jobs
+```
 
-### hashtags in bluesky
+For an existing `.env`, edit it in place and set its mode to 600. After checking the returned account, save the DID under that bot's `_DID` variable. Publishing requires a matching DID and handle. With the account ready for an attended test, run:
 
-this is done better now.
+```sh
+uv run --locked --env-file .env python bot.py publish starfleet-jobs
+```
 
-### mentions
+Use `grand-designs` for the other account. It can return several post links for one episode. Inspect the published text and reply order before scheduling it.
 
-these are TODO, I think I need to figure out resolving DIDs from handles. Mainily need to do this because Breaking Govtech mentions itself.
+## Schedule on ubuntuplex
 
----
+From the fleet checkout at `~/dev/bot-bot-bot`, run `make deploy` to sync the locked environment and `make install-units` to link the systemd user units. Enable each timer after its attended test.
 
-this is all super embarassing, sorry.
+```sh
+systemctl --user enable --now bot-bot-bot@starfleet-jobs.timer
+systemctl --user enable --now bot-bot-bot@grand-designs.timer
+systemctl --user list-timers 'bot-bot-bot@*'
+journalctl --user -u 'bot-bot-bot@*.service'
+```
 
---- 
+The timers run at 17:00 UTC. The runner claims one daily UTC slot per bot and account in `~/.local/state/bot-bot-bot/posts.sqlite3`. A failed or uncertain thread can leave confirmed replies in the ledger. Inspect the timeline after an ambiguous write. Subsequent invocations skip the claimed slot, including when an attended test already used it.
 
-I've kept the examples from the original atproto Python Bot starter thing in /examples/bluesky-python-bot in case you want to look, but honestly I should just delete them?
+Keep the ledger with fleet state backups and preserve it between deploys. If it is lost, inspect today's timelines and wait for the next UTC slot before resuming. A higher cadence needs cross-run session reuse in the fleet library and a matching change to the slot calculation.

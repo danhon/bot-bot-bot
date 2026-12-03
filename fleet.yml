@@ -1,0 +1,5 @@
+service: bot-bot-bot
+kind: job
+compose: none
+audience: readers
+uses: [fleet_alert, atproto-post]

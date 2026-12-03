@@ -1,96 +1,68 @@
+"""Limits, credentials and facets for the fleet's Bluesky client."""
+
+from dataclasses import dataclass, field
+import os
 import re
-import logging
-import json
+from urllib.parse import urlsplit
 
-from atproto import Client, client_utils
-from atproto import models
-
-# create logger
-module_logger = logging.getLogger('bot-bot-bot.utils.bluesky')
-
-def get_bluesky_instance(username, password, client_url):
-    """Returns a Bluesky client based on provided username, password, and url"""
-    
-    module_logger.debug('Using %s, %s, %s for username, password, client', username, password, client_url)
-    client = Client(client_url)
-    client.login(username, password)
-    
-    return client
-
-def bluesky_faceted_post(post):
-    """Returns a textbuilder object with hashtags only"""
-    text_builder = client_utils.TextBuilder()
-    
-    parts = re.split(r'(#\w+)', post)
-
-    post_list = [part for part in parts if part]
-
-    for fragment in post_list:
-        if re.match(r'#\w+', fragment):
-            text_builder.tag(fragment, fragment.split('#')[1])
-        else:
-            text_builder.text(fragment)
-
-    return text_builder
+from atproto_post.text import byte_index, fits, graphemes, links_in
 
 
-def bluesky_reply(parent_post, root_post, post, client):
-
-    parent = models.create_strong_ref(parent_post)
-    root = models.create_strong_ref(root_post)
-
-    this_post = client.send_post(
-        text = post,
-        reply_to = models.AppBskyFeedPost.ReplyRef(parent = parent, root = root)
-    )   
-    return this_post
-
-def post_thread(thread_of_posts, client):
-
-    for idx, post in enumerate(thread_of_posts):
-        module_logger.debug((idx, len(post.text), post.text))
-
-        
-        if idx == 0:
-            this_post = client.send_post(post.facetedpost)
-            root_post = this_post
-
-            post.root_post = root_post
-            post.post = this_post
-
-        
-        else: 
-            previous_post = thread_of_posts[idx-1]
-
-            root_post = previous_post.root_post
-            # print(root_post)
-            parent_post = previous_post.post
-
-            parent = models.create_strong_ref(parent_post)
-            root = models.create_strong_ref(root_post)
-                    
-            this_post = client.send_post(
-                text = post.facetedpost,
-                reply_to = models.AppBskyFeedPost.ReplyRef(parent = parent, root = root)
-            )
-
-            post.root_post = root_post
-            post.parent_post = parent_post
-            post.post = this_post
-            module_logger.debug((idx, post.parent_post))
+BOT_ENV = {
+    "starfleet-jobs": "STARFLEET_JOBS",
+    "grand-designs": "GRAND_DESIGNS",
+}
+HASHTAG = re.compile(r"(?<![\w@#])#(\w+)(?![\w-]|\.\w)")
 
 
-class Post_in_Thread:
-    text = None
-    facetedpost = None
-    post = None
-    parent_post = None
-    root_post = None
+class AccountError(Exception):
+    """The configured Bluesky account could not be used."""
 
-    def __init__(self, text, facetedpost, post=None, parent_post=None, root_post=None):
-        self.text = text
-        self.facetedpost = facetedpost
-        self.post = post
-        self.parent_post = parent_post
-        self.root_post = root_post
-        
+
+@dataclass(frozen=True)
+class Account:
+    handle: str
+    app_password: str = field(repr=False)
+    pds: str
+    did: str
+
+
+def get_account(bot_id: str, *, require_did: bool) -> Account:
+    prefix = BOT_ENV[bot_id]
+    handle = os.getenv(f"{prefix}_HANDLE", "").strip()
+    app_password = os.getenv(f"{prefix}_APP_PASSWORD", "").strip()
+    did = os.getenv(f"{prefix}_DID", "").strip()
+    pds = os.getenv(f"{prefix}_PDS", "").strip() or "https://bsky.social"
+    if not handle or not app_password:
+        raise AccountError(f"Set {prefix}_HANDLE and {prefix}_APP_PASSWORD")
+    if (require_did or did) and not did.startswith("did:"):
+        raise AccountError(f"Set {prefix}_DID to the verified account DID")
+    try:
+        url = urlsplit(pds)
+        valid_pds = url.scheme == "https" and url.hostname and not (
+            url.username or url.password or url.query or url.fragment or url.path.rstrip("/")
+        )
+    except ValueError:
+        valid_pds = False
+    if not valid_pds:
+        raise AccountError(f"{prefix}_PDS must be an HTTPS origin")
+    return Account(handle, app_password, pds, did)
+
+
+def fits_post(text: str) -> bool:
+    return fits(text) and len(text.encode("utf-8")) <= 3000
+
+
+def post_facets(text: str) -> list[dict]:
+    links = links_in(text)
+    tags = []
+    for match in HASHTAG.finditer(text):
+        name = match[1]
+        if graphemes(name) > 64 or len(name.encode("utf-8")) > 640:
+            continue
+        span = byte_index(text, *match.span())
+        if any(span["byteStart"] < link["index"]["byteEnd"]
+               and link["index"]["byteStart"] < span["byteEnd"] for link in links):
+            continue
+        tags.append({"index": span, "features": [{"$type": "app.bsky.richtext.facet#tag", "tag": name}]})
+    return sorted(links + tags, key=lambda facet: facet["index"]["byteStart"])

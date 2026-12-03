@@ -106,6 +106,7 @@ def listen(inbox, origin: str, allowed: set[str]):
                          max_size=256 * 1024) as stream:
                 if stream.subprotocol != "xrpc.v1.json":
                     raise ValueError("Jetstream did not negotiate xrpc.v1.json")
+                print(f"Jetstream connected for {len(allowed)} pilot account(s).", flush=True)
                 for message in stream:
                     inbox.ingest(json.loads(message), allowed)
         except (OSError, TimeoutError, WebSocketException, ValueError) as error:

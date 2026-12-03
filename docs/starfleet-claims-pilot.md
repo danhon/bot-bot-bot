@@ -37,6 +37,22 @@ An interrupted reply enters reconciliation. If the exact direct reply is
 visible in its thread, the worker records the reply URI. Other uncertain replies
 are parked as `unknown` for operator inspection instead of being sent again.
 
+## Transport trial
+
+On December 3, 2026, Dan confirmed `@dev.danhon.com` as the consenting tester
+for a two-hour Jetstream v2 trial. Watch for missed mentions, repeat replies,
+reconnects that fail to resume, and the time from mention to response. Stop or
+restart the trial before changing the allowlist.
+
+If Jetstream is difficult to operate, replace the listener with authenticated
+`app.bsky.notification.listNotifications` polling on the bot account. The
+hourly interaction report already uses that API. The polling adapter should
+use a separate notification watermark, filter to consenting authors and
+explicit mention facets, and enqueue the post AT-URI and CID into the same
+inbox. Keep the existing AppView recheck, assignment path and replay
+deduplication by post URI. Stop the Jetstream listener before switching
+transports. The polling adapter is a planned fallback.
+
 ## Offline verification
 
 Run the tests with an isolated checkout and synthetic records.
@@ -67,6 +83,15 @@ socket mode at `0600`. The signer and bot password remain in their existing
 separate services. A host bind mount should use a dedicated owner-only
 directory. If the labeler exits uncleanly, check that no process is listening
 before removing a stale socket in that directory.
+
+For the Ubuntuplex trial, deploy the labeler with
+`LABELER_PILOT_RUNTIME` pointing to the owner-only directory and
+`make deploy CLAIMS_PILOT=1`. The optional Compose overlay mounts that
+directory at `/run/starfleet-claims`. Run the listener and worker in
+transient user services with a two-hour runtime limit and keep them disabled
+at startup. Stop both pilot units to pause intake and processing.
+Deploying the labeler without the pilot overlay returns the socket to its
+container-private directory.
 
 After verifying the private socket, current bot identity, policy path and
 consent list, give both processes the same inbox and Jetstream origin. Only the

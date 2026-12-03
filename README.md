@@ -63,3 +63,26 @@ expired access tokens. Session files under `~/.local/state/bot-bot-bot/sessions`
 contain bearer credentials. Keep them private and include only the posting
 ledger in fleet state backups. If the ledger is lost, inspect the current
 slot on the timeline and wait for the next UTC slot before resuming.
+
+## Hourly interaction report
+
+The hourly job polls each bot's Bluesky notifications and emails a combined
+report of likes, reposts, replies, quotes, mentions and follows through the
+fleet mailer. It runs at :02, covers the preceding completed hour and includes
+each bot even when it received zero interactions. The job preserves the read state
+of the notifications in Bluesky. If the job misses a run, the next report resumes at the
+last successful delivery.
+
+Use the normal unit installation before enabling the timer.
+
+```sh
+systemctl --user enable --now bot-bot-bot-interaction-report.timer
+journalctl --user -u bot-bot-bot-interaction-report.service
+```
+
+To read a report without sending it, use the deployed account environment.
+
+```sh
+uv run --locked --env-file .env python interaction_report.py \
+  --state-dir ~/.local/state/bot-bot-bot/interaction-report --preview
+```

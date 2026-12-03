@@ -1,0 +1,181 @@
+"""Email one hourly summary of inbound Bluesky notifications for both bots."""
+
+import argparse
+from collections import Counter
+from contextlib import closing
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+from urllib.parse import quote
+from zoneinfo import ZoneInfo
+
+import httpx
+from atproto_post import BlueskyClient, BlueskyError
+
+from bot import verify_account
+from utils.bluesky import AccountError, get_account
+from utils.session_store import use_session
+
+
+BOT_NAMES = {
+    "starfleet-jobs": "Starfleet Jobs",
+    "grand-designs": "Star Trek: Grand Designs",
+}
+REASONS = {
+    "like": "likes", "repost": "reposts", "reply": "replies",
+    "quote": "quotes", "mention": "mentions", "follow": "follows",
+}
+PACIFIC = ZoneInfo("America/Los_Angeles")
+HOUR = timedelta(hours=1)
+MAX_PAGES = 100
+
+
+@dataclass(frozen=True)
+class Interaction:
+    reason: str
+    actor: str
+    time: datetime
+    url: str
+
+
+def post_link(uri: str) -> str | None:
+    parts = uri.removeprefix("at://").split("/")
+    if uri.startswith("at://") and len(parts) == 3 and parts[1] == "app.bsky.feed.post":
+        return f"https://bsky.app/profile/{quote(parts[0], safe=':')}/post/{quote(parts[2], safe='')}"
+    return None
+
+
+def collect(fetch_page, start: datetime, end: datetime) -> list[Interaction]:
+    """Walk newest-first to a time boundary, as in Sonde's interaction sync."""
+    cursor = None
+    seen = set()
+    events = []
+    for _ in range(MAX_PAGES):
+        page = fetch_page(cursor)
+        for note in page["notifications"]:
+            when = datetime.fromisoformat(note["indexedAt"])
+            if when < start:
+                return events
+            reason = note["reason"]
+            key = (reason, note["uri"])
+            if when >= end or reason not in REASONS or key in seen:
+                continue
+            seen.add(key)
+            author = note["author"]
+            actor = author.get("handle") or author["did"]
+            profile = f"https://bsky.app/profile/{quote(actor, safe=':')}"
+            url = post_link(note["uri"]) or post_link(note.get("reasonSubject") or "") or profile
+            events.append(Interaction(reason, actor, when, url))
+        cursor = page.get("cursor")
+        if not cursor:
+            return events
+    raise ValueError("Bluesky returned too many notification pages for this report")
+
+
+def read_account(bot_id: str, start: datetime, end: datetime, state_dir: Path) -> list[Interaction]:
+    account = get_account(bot_id, require_did=True)
+    with use_session(state_dir, bot_id, account) as saved:
+        session = saved["session"]
+
+        def remember(updated):
+            nonlocal session
+            saved["on_session"](updated)
+            session = updated
+
+        with BlueskyClient(account.pds, account.handle, account.app_password, langs=["en"],
+                           session=session, on_session=remember, timeout=10) as client:
+            verify_account(client, account)
+        if session is None:
+            raise AccountError("Bluesky did not return a usable session")
+
+        url = f"{account.pds.rstrip('/')}/xrpc/app.bsky.notification.listNotifications"
+        headers = {"Authorization": f"Bearer {session.access_jwt}"}
+        with httpx.Client(timeout=12) as client:
+            def fetch_page(cursor):
+                params = {"limit": 100, "cursor": cursor} if cursor else {"limit": 100}
+                response = client.get(url, params=params, headers=headers)
+                response.raise_for_status()
+                return response.json()
+
+            return collect(fetch_page, start, end)
+
+
+def compose_report(start: datetime, end: datetime, accounts: dict) -> tuple[str, str]:
+    count = sum(map(len, accounts.values()))
+    subject = f"Star Trek bots — {count} interaction{'s' if count != 1 else ''}"
+    start_label, end_label = (time.astimezone(PACIFIC).strftime("%b %d, %H:%M %Z") for time in (start, end))
+    lines = [f"Bluesky activity from {start_label} to {end_label}."]
+    for name, events in accounts.items():
+        counts = Counter(event.reason for event in events)
+        tally = ", ".join(f"{counts[reason]} {label}" for reason, label in REASONS.items() if counts[reason])
+        lines.extend(("", name, tally or "No interactions."))
+        for event in events:
+            local_time = event.time.astimezone(PACIFIC).strftime("%b %d %H:%M %Z")
+            lines.append(f"- {local_time} · {event.reason} · @{event.actor} · {event.url}")
+    return subject, "\n".join(lines) + "\n"
+
+
+def run_report(database: Path, end: datetime, read, send) -> bool:
+    # Systemd serializes timer runs. The transaction also protects manual reruns.
+    with closing(sqlite3.connect(database, timeout=30)) as connection:
+        with connection:
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS checkpoint (id INTEGER PRIMARY KEY, covered_through TEXT NOT NULL)"
+            )
+            connection.execute(
+                "INSERT OR IGNORE INTO checkpoint VALUES (1, ?)", ((end - HOUR).isoformat(),)
+            )
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            last = connection.execute("SELECT covered_through FROM checkpoint WHERE id = 1").fetchone()
+            start = datetime.fromisoformat(last[0])
+            if start >= end:
+                return False
+            send(*compose_report(start, end, read(start, end)))
+            connection.execute("UPDATE checkpoint SET covered_through = ? WHERE id = 1", (end.isoformat(),))
+    return True
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--state-dir", required=True, type=Path)
+    delivery = parser.add_mutually_exclusive_group(required=True)
+    delivery.add_argument("--preview", action="store_true")
+    delivery.add_argument("--fleet-alert", type=Path)
+    args = parser.parse_args()
+    end = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+
+    def read(start, stop):
+        return {name: read_account(bot_id, start, stop, args.state_dir)
+                for bot_id, name in BOT_NAMES.items()}
+
+    def send(subject, body):
+        subprocess.run(
+            [sys.executable, str(args.fleet_alert), "--send", "--now", "--subject", subject],
+            input=body, text=True, timeout=70, check=True,
+        )
+
+    try:
+        args.state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if args.preview:
+            subject, body = compose_report(end - HOUR, end, read(end - HOUR, end))
+            print(subject, body, sep="\n\n", end="")
+        elif run_report(args.state_dir / "report.sqlite3", end, read, send):
+            print(f"Sent interaction report through {end.isoformat()}")
+        else:
+            print("This hour's interaction report has already been sent")
+    except httpx.HTTPStatusError as exc:
+        print(f"Bluesky notifications returned HTTP {exc.response.status_code}", file=sys.stderr)
+        return 1
+    except (AccountError, BlueskyError, httpx.HTTPError, OSError, sqlite3.Error,
+            subprocess.SubprocessError, ValueError, KeyError) as exc:
+        print(f"Interaction report failed ({type(exc).__name__})", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

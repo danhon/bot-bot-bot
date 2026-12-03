@@ -5,6 +5,8 @@ from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from html import escape
+import json
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -16,6 +18,7 @@ import httpx
 from atproto_post import BlueskyClient, BlueskyError
 
 from bot import verify_account
+from utils import sonde_mail_layout as layout
 from utils.bluesky import AccountError, get_account
 from utils.session_store import use_session
 
@@ -31,6 +34,22 @@ REASONS = {
 PACIFIC = ZoneInfo("America/Los_Angeles")
 HOUR = timedelta(hours=1)
 MAX_PAGES = 100
+ACTION_LABELS = {
+    "like": "Liked", "repost": "Reposted", "reply": "Replied",
+    "quote": "Quoted", "mention": "Mentioned", "follow": "Followed",
+}
+
+# Keep the fleet's immediate sender, credential handling and subprocess timeout.
+# Its CLI accepts text only, while send_now accepts both MIME parts.
+DELIVER = """
+import json
+import runpy
+import sys
+
+subject, text, html = json.load(sys.stdin)
+send_now = runpy.run_path(sys.argv[1])["send_now"]
+raise SystemExit(0 if send_now(subject, text, html=html) else 1)
+"""
 
 
 @dataclass(frozen=True)
@@ -103,19 +122,41 @@ def read_account(bot_id: str, start: datetime, end: datetime, state_dir: Path) -
             return collect(fetch_page, start, end)
 
 
-def compose_report(start: datetime, end: datetime, accounts: dict) -> tuple[str, str]:
+def compose_report(start: datetime, end: datetime,
+                   accounts: dict[str, list[Interaction]]) -> tuple[str, str, str]:
     count = sum(map(len, accounts.values()))
     subject = f"Star Trek bots — {count} interaction{'s' if count != 1 else ''}"
     start_label, end_label = (time.astimezone(PACIFIC).strftime("%b %d, %H:%M %Z") for time in (start, end))
-    lines = [f"Bluesky activity from {start_label} to {end_label}."]
+    window = f"Bluesky activity from {start_label} to {end_label}."
+    lines = [window]
+    html = [layout.page(subject), layout.headline(subject, window)]
     for name, events in accounts.items():
         counts = Counter(event.reason for event in events)
         tally = ", ".join(f"{counts[reason]} {label}" for reason, label in REASONS.items() if counts[reason])
-        lines.extend(("", name, tally or "No interactions."))
+        tally = tally or "No interactions."
+        lines.extend(("", name, tally))
+        html.append(layout.card_open(layout.kicker(name) + escape(tally), ""))
         for event in events:
             local_time = event.time.astimezone(PACIFIC).strftime("%b %d %H:%M %Z")
             lines.append(f"- {local_time} · {event.reason} · @{event.actor} · {event.url}")
-    return subject, "\n".join(lines) + "\n"
+            detail = f"{ACTION_LABELS[event.reason]} · {local_time}"
+            html.append(
+                f'<tr><td colspan="2" style="padding:8px 14px 4px;overflow-wrap:anywhere;">'
+                f'<div style="font:600 14px/1.35 {layout.SANS};">'
+                f'{layout.link(event.url, f"@{event.actor}")}</div>'
+                f'<div style="font:12px/1.45 {layout.SANS};color:{layout.MUTED};">'
+                f'{escape(detail)}</div></td></tr>'
+            )
+        html.append('<tr><td colspan="2" style="height:10px;"></td></tr></table></td></tr>')
+    html.append(layout.close("https://bsky.app/"))
+    return subject, "\n".join(lines) + "\n", "\n".join(html) + "\n"
+
+
+def send_report(fleet_alert: Path, subject: str, body: str, html: str) -> None:
+    subprocess.run(
+        [sys.executable, "-I", "-c", DELIVER, str(fleet_alert)],
+        input=json.dumps([subject, body, html]), text=True, timeout=70, check=True,
+    )
 
 
 def run_report(database: Path, end: datetime, read, send) -> bool:
@@ -144,6 +185,7 @@ def main() -> int:
     parser.add_argument("--state-dir", required=True, type=Path)
     delivery = parser.add_mutually_exclusive_group(required=True)
     delivery.add_argument("--preview", action="store_true")
+    delivery.add_argument("--preview-html", action="store_true")
     delivery.add_argument("--fleet-alert", type=Path)
     args = parser.parse_args()
     end = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
@@ -152,17 +194,17 @@ def main() -> int:
         return {name: read_account(bot_id, start, stop, args.state_dir)
                 for bot_id, name in BOT_NAMES.items()}
 
-    def send(subject, body):
-        subprocess.run(
-            [sys.executable, str(args.fleet_alert), "--send", "--now", "--subject", subject],
-            input=body, text=True, timeout=70, check=True,
-        )
+    def send(subject, body, html):
+        send_report(args.fleet_alert, subject, body, html)
 
     try:
         args.state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if args.preview:
-            subject, body = compose_report(end - HOUR, end, read(end - HOUR, end))
-            print(subject, body, sep="\n\n", end="")
+        if args.preview or args.preview_html:
+            subject, body, html = compose_report(end - HOUR, end, read(end - HOUR, end))
+            if args.preview_html:
+                print(html, end="")
+            else:
+                print(subject, body, sep="\n\n", end="")
         elif run_report(args.state_dir / "report.sqlite3", end, read, send):
             print(f"Sent interaction report through {end.isoformat()}")
         else:

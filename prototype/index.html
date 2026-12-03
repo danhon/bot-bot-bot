@@ -176,7 +176,7 @@
         <button id="mention-send" type="button" class="primary">Simulate incoming post</button>
         <button id="mention-reset" type="button">Clear reply history</button>
       </div>
-      <p class="note">Example vacancies come from the existing Starfleet Jobs grammar.</p>
+      <p class="note">Job titles, rank options and vacancies come from the Starfleet Jobs grammar.</p>
     </div>
     <div class="preview">
       <h2>Thread preview</h2>
@@ -245,10 +245,108 @@
     </details>
   </footer>
 </main>
+<script id="tracery-fixtures" type="application/json">
+{
+  "roles": [
+    {
+      "id": "diagnostic-engineer",
+      "name": "Diagnostic Engineer",
+      "ranks": [
+        "lt"
+      ],
+      "terms": [
+        "firmware",
+        "diagnostics",
+        "engine",
+        "engineering",
+        "power grid",
+        "repair"
+      ],
+      "vacancy": "Now hiring: Cortical Inhibitor (Auditory Interfaces) Diagnostic Engineer in Starfleet Medical (Astrometrics Systems Group), stationed at Copernicus Ship Yards. #JoinStarfleet #Starfleet #StarfleetEngineeringGetsItDone"
+    },
+    {
+      "id": "holophotographer",
+      "name": "Holophotographer",
+      "ranks": [
+        "lt",
+        "ltcmdr"
+      ],
+      "terms": [
+        "telescope",
+        "star chart",
+        "survey",
+        "observatory",
+        "jupiter",
+        "moons",
+        "photograph"
+      ],
+      "vacancy": "Temporary position: Holophotographer, Romulan Refugee Services Group (Bajoran Time of Cleansing experience necessary), deployed to USS Huygens NCC-91814. #JoinStarfleet #AskUsAboutStarfleet"
+    },
+    {
+      "id": "counselor",
+      "name": "Counselor",
+      "ranks": [
+        "ens"
+      ],
+      "terms": [
+        "peer support",
+        "listening",
+        "counseling",
+        "rehabilitation",
+        "group sessions"
+      ],
+      "vacancy": "Temporary position: Counselor (Ensign), specializing in Dominion War Rehabilitation with experience of bioplasmic lifeforms, located at USS Leeds NCC-70352. #JoinStarfleet #AskUsAboutStarfleet #LiveLongAndProsper"
+    },
+    {
+      "id": "operations-engineer",
+      "name": "Operations Engineer",
+      "ranks": [
+        "cmdr"
+      ],
+      "terms": [
+        "inventory",
+        "dispatch",
+        "cargo",
+        "logistics",
+        "supply"
+      ],
+      "vacancy": "Immediate vacancy: Matter/Antimatter Reaction Chamber (LCARS Interface) Operations Engineer in Tactical Analysis, stationed at Earth Station McKinley. #StarfleetCareers #StarfleetRecruitment #StarfleetEngineeringGetsItDone"
+    },
+    {
+      "id": "technician",
+      "name": "Technician",
+      "ranks": [
+        "ltjg"
+      ],
+      "terms": [
+        "solder",
+        "radio",
+        "antenna",
+        "signal",
+        "shortwave",
+        "combadge"
+      ],
+      "vacancy": "Immediate vacancy due to Holodeck Kal-toh injury: Deflector Dish (Onboarding) Technician in Stellar Imaging, located at Marin County Starfleet Yards. #JoinStarfleet #StarfleetRecruitment #StarfleetMiracleWorkers"
+    }
+  ],
+  "rankNames": {
+    "ens": "Ensign",
+    "ltjg": "Lieutenant Junior Grade",
+    "lt": "Lieutenant",
+    "ltcmdr": "Lieutenant Commander",
+    "cmdr": "Commander"
+  },
+  "vacancies": [
+    "Now hiring: Cortical Inhibitor (Auditory Interfaces) Diagnostic Engineer in Starfleet Medical (Astrometrics Systems Group), stationed at Copernicus Ship Yards. #JoinStarfleet #Starfleet #StarfleetEngineeringGetsItDone",
+    "Temporary position: Holophotographer, Romulan Refugee Services Group (Bajoran Time of Cleansing experience necessary), deployed to USS Huygens NCC-91814. #JoinStarfleet #AskUsAboutStarfleet",
+    "Immediate vacancy due to Holodeck Kal-toh injury: Deflector Dish (Onboarding) Technician in Stellar Imaging, located at Marin County Starfleet Yards. #JoinStarfleet #StarfleetRecruitment #StarfleetMiracleWorkers"
+  ]
+}
+</script>
 <script>
 "use strict";
 
-// Sample data and action rules. This block stays independent of the page.
+// Inline Tracery fixtures and the simulated interaction rules.
 const STARFLEET_DID = "did:example:starfleet-jobs";
 const profiles = [
   {id: "mira", name: "Mira Chen", handle: "mira.example", initials: "MC", posts: [
@@ -262,9 +360,9 @@ const profiles = [
     "Working on some survey notes from the observatory."
   ]},
   {id: "rin", name: "Rin Alvarez", handle: "rin.example", initials: "RA", posts: [
-    "Refilled the first aid kits before our volunteer shift.",
-    "Ran a triage exercise with the training crew this morning.",
-    "Tomorrow the clinic is teaching us how to set up the field station."
+    "Helped organize peer support training for the volunteer crew.",
+    "Today’s counseling workshop was about listening and group sessions.",
+    "I’m putting together our next peer support workshop."
   ]},
   {id: "lee", name: "Lee Park", handle: "lee.example", initials: "LP", posts: [
     "That was excellent coffee.",
@@ -272,30 +370,7 @@ const profiles = [
     "Does anyone have a good rainy-day film?"
   ]}
 ];
-const vacancies = [
-  "Temporary position: Impulse Engine (Bypass) Engineer in Second Contact Protocols, posted at Oakland Shipyard. #StarfleetCareers #Starfleet #StarfleetEngineeringGetsItDone",
-  "Temporary position: Theatre Director in Residence, Bajoran Cultural Center Group (Civilian Liaison Division) (Efrosian experience mandatory), located at USS Intrepid NCC-38907. #JoinStarfleet #Starfleet",
-  "Temporary position: Combadge Haptics (Vulcan Onboarding Experience) Technician in Internal Affairs, deployed to 40 Eridani A Starfleet Construction Yards. #StarfleetCareers #StarfleetRecruitment #StarfleetMiracleWorkers"
-];
-const roles = [
-  {id: "impulse-engineer", name: "Impulse Engineer", ranks: ["lt"], terms: ["firmware", "diagnostics", "engine", "engineering", "power grid", "repair"],
-    vacancy: vacancies[0]},
-  {id: "survey-scientist", name: "Survey Scientist", ranks: ["lt", "ltcmdr"], terms: ["telescope", "star chart", "survey", "observatory", "jupiter", "moons"],
-    vacancy: "Now hiring: Planetary Survey Scientist aboard USS Intrepid. Experience with star charts, night observations and instruments that disagree is required. #JoinStarfleet"},
-  {id: "field-medic", name: "Field Medic", ranks: ["ens"], terms: ["first aid", "triage", "clinic", "field station", "emergency drill"],
-    vacancy: "Temporary position: Field Medic on Starbase 234. Maintain the away team's field station and lead triage drills when the transporter is down. #JoinStarfleet"},
-  {id: "quartermaster", name: "Quartermaster", ranks: ["cmdr"], terms: ["inventory", "dispatch", "cargo", "logistics", "supply"],
-    vacancy: "New job posting: Cargo Quartermaster at Deep Space 5. Reconcile the cargo manifest before the next supply convoy. Familiarity with replicator requisitions preferred. #JoinStarfleet"},
-  {id: "combadge-technician", name: "Combadge Technician", ranks: ["ltjg"], terms: ["solder", "radio", "antenna", "signal", "shortwave", "combadge"],
-    vacancy: vacancies[2]}
-];
-const rankNames = {
-  ens: "Ensign",
-  ltjg: "Lieutenant Junior Grade",
-  lt: "Lieutenant",
-  ltcmdr: "Lieutenant Commander",
-  cmdr: "Commander"
-};
+const {roles, rankNames, vacancies} = JSON.parse(document.getElementById("tracery-fixtures").textContent);
 const jobLabels = roles.flatMap(role => role.ranks.map(rank => ({
   name: role.name,
   rank: rankNames[rank],

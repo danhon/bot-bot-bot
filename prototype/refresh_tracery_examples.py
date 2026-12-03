@@ -27,7 +27,7 @@ def sample_vacancy(rules, posting):
         grammar.add_modifiers(base_english)
         text = grammar.flatten(f"#vacancy_type# #{posting}#").strip()
         if "((" not in text and 70 <= graphemes(text) <= 225 and "\n" not in text:
-            return text
+            return re.sub(r"(?:\s+#[\w-]+)+$", "", text)
     raise RuntimeError(f"Could not draw a compact vacancy from {posting}")
 
 

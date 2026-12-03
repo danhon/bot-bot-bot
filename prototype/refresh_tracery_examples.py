@@ -17,7 +17,7 @@ RANKS = {
     "ltjg": ("Lieutenant Junior Grade", "Lt. JG"),
     "lt": ("Lieutenant", "Lt."),
     "ltcmdr": ("Lieutenant Commander", "Lt. Cmdr."),
-    "cmdr": ("Commander", "Cmdr."),
+    "cmdr": ("Commander", "Cmdr"),
 }
 
 

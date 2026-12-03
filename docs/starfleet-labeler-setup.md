@@ -4,11 +4,11 @@ Use `@labeler.verylittlegravitas.com` for the Bluesky labeler account and `https
 
 ## Account and DNS
 
-Create a dedicated Bluesky account with a temporary `.bsky.social` handle and verify its email. Resolve the temporary handle to get its DID. Add the following records in the Very Little Gravitas Gandi account. The fleet's existing DNS credential covers `rayandhon.com`, so the records in this table are entered through the VLG account. [Fleet public DNS](https://github.com/danhon/reverse-proxy/blob/main/docs-site/docs/public-domains.md) · [AT Protocol handle verification](https://atproto.com/specs/handle#dns-txt-method)
+The dedicated account `@vlg-labeler.bsky.social` resolves to `did:plc:cdoit3uhk7o3arr2e63u7np4`. Add the following records in the Very Little Gravitas Gandi account. The fleet's existing DNS credential covers `rayandhon.com`, so the records in this table are entered through the VLG account. [Fleet public DNS](https://github.com/danhon/reverse-proxy/blob/main/docs-site/docs/public-domains.md) · [AT Protocol handle verification](https://atproto.com/specs/handle#dns-txt-method)
 
 | Name relative to `verylittlegravitas.com` | Type | Value |
 | --- | --- | --- |
-| `_atproto.labeler` | TXT | `did=<new account DID>` |
+| `_atproto.labeler` | TXT | `did=did:plc:cdoit3uhk7o3arr2e63u7np4` |
 | `labeler.bsky` | CNAME | `wan.rayandhon.com.` |
 | `_acme-challenge.labeler.bsky` | CNAME | `_acme-challenge-starfleet-labeler.rayandhon.com.` |
 

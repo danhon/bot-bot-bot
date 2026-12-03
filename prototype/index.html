@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Starfleet Personnel · Interaction prototype</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --space: #0c1019;
+    --panel: #151c29;
+    --inset: #101622;
+    --edge: #2d3a4e;
+    --ink: #f3f5fb;
+    --quiet: #b3bfd1;
+    --accent: #8bdad8;
+    --accent-ink: #112a30;
+    font-family: system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; color: var(--ink); background: var(--space); line-height: 1.5;
+  }
+  main { max-width: 1080px; margin: auto; padding: 2.7rem clamp(1.05rem, 4vw, 3rem) 3rem; }
+  .eyebrow { margin: 0; color: var(--accent); font-size: .9rem; font-weight: 700; }
+  h1, h2, h3, p { margin: 0; }
+  h1 {
+    margin-top: .35rem; font-size: clamp(2.15rem, 6vw, 3.8rem);
+    font-weight: 740; letter-spacing: -.06em; line-height: 1.04;
+  }
+  h2 { font-size: 1.35rem; letter-spacing: -.025em; }
+  h3 { font-size: 1.08rem; }
+  .intro { margin-top: .9rem; color: var(--quiet); max-width: 54ch; }
+  nav { display: flex; flex-wrap: wrap; gap: .45rem; margin: 1.7rem 0 1.15rem; }
+  button, select, textarea { font: inherit; }
+  button, select {
+    min-height: 2.5rem; border: 1px solid var(--edge); border-radius: .55rem;
+    background: var(--inset); color: var(--ink);
+  }
+  button { padding: .47rem .74rem; font-weight: 650; cursor: pointer; }
+  button:hover, select:hover { border-color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  button[aria-selected="true"], button.primary {
+    color: var(--accent-ink); background: var(--accent); border-color: var(--accent);
+  }
+  button:disabled { opacity: .47; cursor: default; }
+  .sheet {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 1px; padding: 1px; border-radius: .85rem; background: var(--edge);
+  }
+  .controls, .preview { min-width: 0; padding: clamp(1rem, 3vw, 1.6rem); background: var(--panel); }
+  .controls { border-radius: .78rem 0 0 .78rem; }
+  .preview { border-radius: 0 .78rem .78rem 0; background: #111927; }
+  .lede { margin: .45rem 0 1rem; color: var(--quiet); }
+  label.caption, legend { font-size: .88rem; font-weight: 690; }
+  label.caption { display: block; margin: 1rem 0 .35rem; }
+  select, textarea { width: 100%; padding: .55rem .65rem; }
+  textarea {
+    min-height: 9rem; resize: vertical; border: 1px solid var(--edge);
+    border-radius: .55rem; background: var(--inset); color: var(--ink);
+  }
+  fieldset { margin: 1rem 0 0; border: 0; padding: 0; min-width: 0; }
+  legend { padding: 0; margin-bottom: .4rem; }
+  .roles { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
+  .role { display: flex; gap: .4rem; min-width: 0; align-items: flex-start; padding: .5rem;
+    border: 1px solid var(--edge); border-radius: .5rem; cursor: pointer; font-size: .89rem; }
+  .role:has(:checked) { border-color: var(--accent); background: #1a303a; }
+  .role input { margin: .23rem .05rem 0 0; flex: none; }
+  input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); }
+  .actions { display: flex; flex-wrap: wrap; gap: .45rem; margin: 1rem 0; }
+  .viewer { display: flex; align-items: center; gap: .45rem; font-size: .87rem; color: var(--quiet); }
+  .card {
+    background: var(--inset); border: 1px solid var(--edge); border-radius: .7rem;
+    padding: .95rem; margin-top: .9rem; overflow-wrap: anywhere;
+  }
+  .profile { display: flex; align-items: center; gap: .7rem; }
+  .avatar {
+    display: grid; place-items: center; flex: none; width: 2.35rem; height: 2.35rem;
+    background: #254653; color: var(--accent); border-radius: 50%; font-weight: 730;
+  }
+  .avatar.bot { background: #294057; color: #cde3ff; }
+  .handle, .note, .details-label { font-size: .85rem; color: var(--quiet); }
+  .chip {
+    display: inline-block; border-radius: 20px; padding: .18rem .55rem;
+    border: 1px solid #537d85; background: #20353e; color: #baf1ee;
+    font-size: .86rem; font-weight: 670;
+  }
+  .chip-line { margin-top: .8rem; }
+  .sim-post { margin-top: .68rem; white-space: pre-wrap; }
+  .reply { border-left: 3px solid var(--accent); margin-left: .65rem; }
+  .count { color: var(--quiet); margin-top: .65rem; font-variant-numeric: tabular-nums; text-align: right; font-size: .8rem; }
+  .note { margin-top: .42rem; }
+  .feedback { margin-top: .85rem; color: var(--accent); font-weight: 680; min-height: 1.5em; }
+  dl { margin: .68rem 0 0; display: grid; grid-template-columns: max-content 1fr; gap: .2rem .75rem; font-size: .9rem; }
+  dt { color: var(--quiet); } dd { margin: 0; overflow-wrap: anywhere; }
+  .events { margin: .65rem 0 0; padding-left: 1.25rem; color: var(--quiet); font-size: .87rem; }
+  .events li + li { margin-top: .24rem; }
+  .clues { display: flex; flex-wrap: wrap; gap: .32rem; margin-top: .55rem; }
+  .clues:empty { display: none; }
+  details { margin-top: 1rem; }
+  summary { cursor: pointer; font-size: .92rem; color: var(--accent); }
+  a { color: var(--accent); }
+  footer { margin-top: 1.2rem; color: var(--quiet); font-size: .88rem; }
+  footer ul { padding-left: 1.15rem; }
+  @media (max-width: 720px) {
+    main { padding-top: 1.7rem; }
+    .sheet { grid-template-columns: 1fr; }
+    .controls { border-radius: .78rem .78rem 0 0; }
+    .preview { border-radius: 0 0 .78rem .78rem; }
+  }
+</style>
+<main>
+  <header>
+    <p class="eyebrow">Interaction prototype</p>
+    <h1>Starfleet Personnel</h1>
+    <p class="intro">Pick a job badge, ask for a vacancy, or see what Starfleet Jobs suggests from sample posts. All interactions are simulated.</p>
+  </header>
+
+  <nav role="tablist" aria-label="Starfleet Jobs interactions">
+    <button id="tab-labels" type="button" role="tab" aria-selected="true" aria-controls="pane-labels" data-tab="labels">Job labels</button>
+    <button id="tab-replies" type="button" role="tab" aria-selected="false" aria-controls="pane-replies" data-tab="replies" tabindex="-1">Mention replies</button>
+    <button id="tab-matching" type="button" role="tab" aria-selected="false" aria-controls="pane-matching" data-tab="matching" tabindex="-1">Activity matches</button>
+  </nav>
+
+  <section id="pane-labels" class="sheet" role="tabpanel" aria-labelledby="tab-labels">
+    <div class="controls">
+      <h2>Request a job label</h2>
+      <p class="lede">Pick a role for your own profile, or ask Personnel to assign one.</p>
+      <label class="caption" for="label-profile">Requesting profile</label>
+      <select id="label-profile"></select>
+      <fieldset>
+        <legend>Choose a role</legend>
+        <div class="roles" id="label-roles"></div>
+      </fieldset>
+      <div class="actions">
+        <button id="label-apply" class="primary" type="button">Apply chosen label</button>
+        <button id="label-assign" type="button">Assign me a role</button>
+        <button id="label-remove" type="button">Remove label</button>
+      </div>
+      <label class="viewer"><input type="checkbox" id="label-subscribed" checked> Viewer subscribes to the labeler</label>
+    </div>
+    <div class="preview">
+      <h2>Profile preview</h2>
+      <div class="card">
+        <div class="profile">
+          <div class="avatar" id="label-avatar" aria-hidden="true"></div>
+          <div><h3 id="label-name"></h3><p class="handle" id="label-handle"></p></div>
+        </div>
+        <p class="chip-line" id="label-chip-line"><span class="chip" id="label-chip"></span></p>
+        <p class="note" id="label-visibility"></p>
+      </div>
+      <p class="feedback" id="label-feedback" role="status"></p>
+      <dl><dt>Assigned role</dt><dd id="label-state"></dd></dl>
+      <ol class="events" id="label-events" aria-label="Recent label actions"></ol>
+    </div>
+  </section>
+
+  <section id="pane-replies" class="sheet" role="tabpanel" aria-labelledby="tab-replies" hidden>
+    <div class="controls">
+      <h2>Ask the jobs bot</h2>
+      <p class="lede">Run a sample Bluesky notification through the bot. Replay it to see what happens if the same notification arrives twice.</p>
+      <label class="caption" for="mention-scenario">Incoming post</label>
+      <select id="mention-scenario">
+        <option value="transfer">Transfer request</option>
+        <option value="away">Away-team request</option>
+        <option value="plain">Post with no mention</option>
+        <option value="echo">Bot’s own post</option>
+      </select>
+      <div class="actions">
+        <button id="mention-send" type="button" class="primary">Simulate incoming post</button>
+        <button id="mention-reset" type="button">Clear reply history</button>
+      </div>
+      <p class="note">Example vacancies come from the existing Starfleet Jobs grammar.</p>
+    </div>
+    <div class="preview">
+      <h2>Thread preview</h2>
+      <div class="card">
+        <div class="profile">
+          <div class="avatar" id="mention-avatar" aria-hidden="true"></div>
+          <div><h3 id="mention-author"></h3><p class="handle" id="mention-handle"></p></div>
+        </div>
+        <p class="sim-post" id="mention-text"></p>
+      </div>
+      <div id="mention-reply" class="card reply" hidden>
+        <div class="profile">
+          <div class="avatar bot" aria-hidden="true">SF</div>
+          <div><h3>Starfleet Jobs</h3><p class="handle">@joinstarfleet.bsky.social</p></div>
+        </div>
+        <p class="sim-post" id="mention-reply-text"></p>
+        <p class="count" id="mention-count"></p>
+      </div>
+      <p class="feedback" id="mention-feedback" role="status"></p>
+      <dl><dt>Replies to this post</dt><dd id="mention-replies">0</dd></dl>
+    </div>
+  </section>
+
+  <section id="pane-matching" class="sheet" role="tabpanel" aria-labelledby="tab-matching" hidden>
+    <div class="controls">
+      <h2>Match from posting activity</h2>
+      <p class="lede">Try an optional match based on what someone posts about. Choose a fictional profile or edit its sample posts.</p>
+      <label class="caption" for="activity-profile">Example profile</label>
+      <select id="activity-profile"></select>
+      <label class="caption" for="activity-posts">Sample posts, one per line</label>
+      <textarea id="activity-posts" maxlength="4000" spellcheck="false" aria-describedby="activity-note"></textarea>
+      <p class="note" id="activity-note">The demo uses up to eight posts. The text stays in this page and is never sent to Bluesky.</p>
+      <div class="actions">
+        <button id="activity-match" type="button" class="primary">Match using these posts</button>
+        <button id="activity-plain" type="button">Suggest a job without posts</button>
+      </div>
+    </div>
+    <div class="preview">
+      <h2>Recommendation preview</h2>
+      <div id="activity-reply" class="card">
+        <div class="profile">
+          <div class="avatar bot" aria-hidden="true">SF</div>
+          <div><h3>Starfleet Jobs</h3><p class="handle">@joinstarfleet.bsky.social</p></div>
+        </div>
+        <p class="sim-post" id="activity-reply-text">Choose how to make a suggestion.</p>
+        <p class="count" id="activity-count"></p>
+      </div>
+      <div class="card" id="activity-reason" hidden>
+        <h3 id="activity-result"></h3>
+        <p class="note" id="activity-evidence"></p>
+        <div class="clues" id="activity-clues" aria-label="Matched terms"></div>
+      </div>
+      <p class="feedback" id="activity-feedback" role="status"></p>
+    </div>
+  </section>
+
+  <footer>
+    <a href="infrastructure.html" id="infrastructure-link" hidden>Infrastructure notes for Starfleet Jobs and Big Pipe</a>
+    <details>
+      <summary>How these examples map to Bluesky</summary>
+      <ul>
+        <li>Role badges are account labels a viewer can opt in to see. The demo keeps one role per account and removes the old label before applying a different one. <a href="https://atproto.com/guides/labels-tutorial">AT Protocol labeler guide</a></li>
+        <li>The reply example checks for a mention facet addressed to the bot and remembers the incoming post. <a href="https://atproto.com/guides/bot-tutorial">AT Protocol bot guide</a></li>
+        <li>The activity example matches a few job-related terms in the selected posts. It falls back to a normal vacancy when the posts point to several roles or give too little evidence.</li>
+      </ul>
+    </details>
+  </footer>
+</main>
+<script>
+"use strict";
+
+// Sample data and action rules. This block stays independent of the page.
+const STARFLEET_DID = "did:example:starfleet-jobs";
+const profiles = [
+  {id: "mira", name: "Mira Chen", handle: "mira.example", initials: "MC", posts: [
+    "Replaced a noisy capacitor in an old radio. Soldering finally clicked for me.",
+    "The antenna is done. Next up is getting the signal clean enough to reach the ridge.",
+    "I could listen to shortwave all night."
+  ]},
+  {id: "theo", name: "Theo Okafor", handle: "theo.example", initials: "TO", posts: [
+    "Got the telescope pointed at Jupiter just before the clouds rolled in.",
+    "Spent my evening plotting the moons on a star chart.",
+    "Working on some survey notes from the observatory."
+  ]},
+  {id: "rin", name: "Rin Alvarez", handle: "rin.example", initials: "RA", posts: [
+    "Refilled the first aid kits before our volunteer shift.",
+    "Ran a triage exercise with the training crew this morning.",
+    "Tomorrow the clinic is teaching us how to set up the field station."
+  ]},
+  {id: "lee", name: "Lee Park", handle: "lee.example", initials: "LP", posts: [
+    "That was excellent coffee.",
+    "I finally remembered to bring my umbrella.",
+    "Does anyone have a good rainy-day film?"
+  ]}
+];
+const vacancies = [
+  "Temporary position: Impulse Engine (Bypass) Engineer in Second Contact Protocols, posted at Oakland Shipyard. #StarfleetCareers #Starfleet #StarfleetEngineeringGetsItDone",
+  "Temporary position: Theatre Director in Residence, Bajoran Cultural Center Group (Civilian Liaison Division) (Efrosian experience mandatory), located at USS Intrepid NCC-38907. #JoinStarfleet #Starfleet",
+  "Temporary position: Combadge Haptics (Vulcan Onboarding Experience) Technician in Internal Affairs, deployed to 40 Eridani A Starfleet Construction Yards. #StarfleetCareers #StarfleetRecruitment #StarfleetMiracleWorkers"
+];
+const roles = [
+  {id: "engineer", name: "Impulse Engineer", terms: ["firmware", "diagnostics", "engine", "engineering", "power grid", "repair"],
+    vacancy: vacancies[0]},
+  {id: "science", name: "Survey Scientist", terms: ["telescope", "star chart", "survey", "observatory", "jupiter", "moons"],
+    vacancy: "Now hiring: Planetary Survey Scientist aboard USS Intrepid. Experience with star charts, night observations and instruments that disagree is required. #JoinStarfleet"},
+  {id: "medical", name: "Field Medic", terms: ["first aid", "triage", "clinic", "field station", "emergency drill"],
+    vacancy: "Temporary position: Field Medic on Starbase 234. Maintain the away team's field station and lead triage drills when the transporter is down. #JoinStarfleet"},
+  {id: "operations", name: "Quartermaster", terms: ["inventory", "dispatch", "cargo", "logistics", "supply"],
+    vacancy: "New job posting: Cargo Quartermaster at Deep Space 5. Reconcile the cargo manifest before the next supply convoy. Familiarity with replicator requisitions preferred. #JoinStarfleet"},
+  {id: "comms", name: "Combadge Technician", terms: ["solder", "radio", "antenna", "signal", "shortwave", "combadge"],
+    vacancy: vacancies[2]}
+];
+const requester = {
+  transfer: {id: "post-transfer", profile: profiles[0], to: STARFLEET_DID, vacancy: 0,
+    text: "@joinstarfleet.bsky.social I’m looking for a transfer. What’s open?"},
+  away: {id: "post-away", profile: profiles[1], to: STARFLEET_DID, vacancy: 1,
+    text: "@joinstarfleet.bsky.social Any postings away from Earth?"},
+  plain: {id: "post-plain", profile: profiles[3], to: null, vacancy: 0,
+    text: "A job on a starship sounds pretty good right now."},
+  echo: {id: "post-echo", from: STARFLEET_DID, to: STARFLEET_DID,
+    profile: {initials: "SF", name: "Starfleet Jobs", handle: "joinstarfleet.bsky.social"},
+    text: "Starfleet Personnel is ready for requests."}
+};
+
+function labelActions(previous, next) {
+  if (previous === next) return [];
+  const actions = [];
+  if (previous) actions.push("Removed " + previous.name);
+  if (next) actions.push("Applied " + next.name);
+  return actions;
+}
+
+function replyTo(post, handled) {
+  if (post.from === STARFLEET_DID) return {message: "Skipped the bot’s own post."};
+  if (post.to !== STARFLEET_DID) return {message: "No reply. The post didn’t tag the bot."};
+  if (handled) return {message: "Already answered this post. The original reply stays visible."};
+  return {text: "A posting for you from Personnel.\n\n" + vacancies[post.vacancy],
+    message: "Replied once to the incoming post."};
+}
+
+function matchPosts(posts) {
+  const samples = posts.map(post => post.toLocaleLowerCase());
+  const ranked = roles.map(role => {
+    const byPost = samples.map(post => role.terms.filter(term =>
+      new RegExp("\\b" + term + "(?:s|es|ed|ing)?\\b").test(post)
+    ));
+    return {role, matchedPosts: byPost.filter(terms => terms.length).length,
+      terms: [...new Set(byPost.flat())]};
+  }).sort((left, right) => right.matchedPosts - left.matchedPosts || right.terms.length - left.terms.length);
+  const [best, second] = ranked;
+  if (best.matchedPosts < 2 || (best.matchedPosts === second.matchedPosts && best.terms.length === second.terms.length)) {
+    return null;
+  }
+  return best;
+}
+</script>
+<script>
+"use strict";
+
+const byId = id => document.getElementById(id);
+const setText = (id, text) => { byId(id).textContent = text; };
+const profileFor = id => profiles.find(profile => profile.id === id) || profiles[0];
+const roleFor = id => roles.find(role => role.id === id);
+const labelState = new Map();
+const labelHistory = new Map();
+const replies = new Map();
+let labelFeedback = "Apply a role to see it on the profile.";
+let mentionFeedback = "Simulate the incoming post to see what the bot would do.";
+let activity = null;
+const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("en", {granularity: "grapheme"}) : null;
+const graphemes = text => segmenter ? [...segmenter.segment(text)].length : [...text].length;
+
+for (const id of ["label-profile", "activity-profile"]) {
+  for (const profile of profiles) byId(id).add(new Option(profile.name + " · @" + profile.handle, profile.id));
+}
+roles.forEach((role, index) => {
+  const label = document.createElement("label");
+  label.className = "role";
+  const radio = document.createElement("input");
+  radio.type = "radio";
+  radio.name = "label-role";
+  radio.value = role.id;
+  radio.checked = index === 0;
+  label.append(radio, role.name);
+  byId("label-roles").append(label);
+});
+
+function changeLabel(next) {
+  const profile = profileFor(byId("label-profile").value);
+  const previous = labelState.get(profile.id);
+  const changes = labelActions(previous, next);
+  if (changes.length) {
+    labelState.set(profile.id, next);
+    labelHistory.set(profile.id, [...(labelHistory.get(profile.id) || []), ...changes]);
+    labelFeedback = changes.join(". ") + ".";
+  } else {
+    labelFeedback = "The profile already has that assignment.";
+  }
+  renderLabels();
+}
+
+function renderLabels() {
+  const profile = profileFor(byId("label-profile").value);
+  const role = labelState.get(profile.id);
+  const subscribed = byId("label-subscribed").checked;
+  setText("label-avatar", profile.initials);
+  setText("label-name", profile.name);
+  setText("label-handle", "@" + profile.handle);
+  byId("label-chip-line").hidden = !role || !subscribed;
+  setText("label-chip", role?.name || "");
+  setText("label-visibility", !role ? "This profile has no job badge."
+    : subscribed ? "Visible to this subscriber." : "The role is assigned, but this viewer is not subscribed.");
+  setText("label-feedback", labelFeedback);
+  setText("label-state", role?.name || "None");
+  const actions = labelHistory.get(profile.id) || [];
+  byId("label-events").replaceChildren(...actions.slice(-4).reverse().map(action => {
+    const item = document.createElement("li");
+    item.textContent = action;
+    return item;
+  }));
+  byId("label-events").hidden = actions.length === 0;
+  byId("label-remove").disabled = !role;
+}
+
+byId("label-profile").addEventListener("change", () => {
+  labelFeedback = "Viewing " + profileFor(byId("label-profile").value).name + "’s assignment.";
+  renderLabels();
+});
+byId("label-apply").addEventListener("click", () => {
+  changeLabel(roleFor(document.querySelector("[name=label-role]:checked").value));
+});
+byId("label-assign").addEventListener("click", () => {
+  const profile = profileFor(byId("label-profile").value);
+  const choices = roles.filter(role => role !== labelState.get(profile.id));
+  changeLabel(choices[Math.floor(Math.random() * choices.length)]);
+});
+byId("label-remove").addEventListener("click", () => changeLabel(undefined));
+byId("label-subscribed").addEventListener("change", renderLabels);
+
+function renderMentions() {
+  const event = requester[byId("mention-scenario").value];
+  const reply = replies.get(event.id);
+  setText("mention-avatar", event.profile.initials);
+  setText("mention-author", event.profile.name);
+  setText("mention-handle", "@" + event.profile.handle);
+  setText("mention-text", event.text);
+  byId("mention-reply").hidden = !reply;
+  setText("mention-reply-text", reply || "");
+  setText("mention-count", reply ? graphemes(reply) + " / 300" : "");
+  setText("mention-feedback", mentionFeedback);
+  setText("mention-replies", reply ? "1" : "0");
+}
+byId("mention-scenario").addEventListener("change", () => {
+  mentionFeedback = "Simulate the incoming post to see what the bot would do.";
+  renderMentions();
+});
+byId("mention-send").addEventListener("click", () => {
+  const event = requester[byId("mention-scenario").value];
+  const decision = replyTo(event, replies.has(event.id));
+  if (decision.text) replies.set(event.id, decision.text);
+  mentionFeedback = decision.message;
+  renderMentions();
+});
+byId("mention-reset").addEventListener("click", () => {
+  replies.clear();
+  mentionFeedback = "Reply history cleared.";
+  renderMentions();
+});
+
+function renderActivity() {
+  const reply = activity?.reply;
+  setText("activity-reply-text", reply || "Choose how to make a suggestion.");
+  setText("activity-count", reply ? graphemes(reply) + " / 300" : "");
+  byId("activity-reason").hidden = !activity;
+  setText("activity-result", activity?.title || "");
+  setText("activity-evidence", activity?.evidence || "");
+  byId("activity-clues").replaceChildren(...(activity?.terms || []).map(term => {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.textContent = term;
+    return chip;
+  }));
+  setText("activity-feedback", activity ? "Suggestion ready." : "");
+}
+function loadSamplePosts() {
+  byId("activity-posts").value = profileFor(byId("activity-profile").value).posts.join("\n");
+  activity = null;
+  renderActivity();
+}
+byId("activity-profile").addEventListener("change", loadSamplePosts);
+byId("activity-posts").addEventListener("input", () => {
+  if (activity) {
+    activity = null;
+    renderActivity();
+  }
+});
+byId("activity-match").addEventListener("click", () => {
+  const posts = byId("activity-posts").value.split("\n").map(text => text.trim()).filter(Boolean).slice(0, 8);
+  const match = matchPosts(posts);
+  if (match) {
+    activity = {
+      title: match.role.name,
+      evidence: "Matched " + match.terms.length + " terms across " + match.matchedPosts + " of " + posts.length + " sample posts.",
+      terms: match.terms,
+      reply: "Based on what you post about, Personnel suggests this assignment.\n\n" + match.role.vacancy
+    };
+  } else {
+    activity = {
+      title: "General vacancy",
+      evidence: posts.length ? "These " + posts.length + " posts didn’t point clearly to one role."
+        : "No posts were entered. Personnel used a general vacancy.",
+      reply: "Here’s an open posting from Personnel.\n\n" + vacancies[1]
+    };
+  }
+  renderActivity();
+});
+byId("activity-plain").addEventListener("click", () => {
+  activity = {title: "General vacancy", evidence: "No posts were used for this suggestion.",
+    reply: "Here’s an open posting from Personnel.\n\n" + vacancies[1]};
+  renderActivity();
+});
+
+const tabs = [...document.querySelectorAll("[data-tab]")];
+function selectTab(name, updateHash = false) {
+  for (const tab of tabs) {
+    const active = tab.dataset.tab === name;
+    tab.setAttribute("aria-selected", active);
+    tab.tabIndex = active ? 0 : -1;
+    byId("pane-" + tab.dataset.tab).hidden = !active;
+  }
+  if (updateHash) history.replaceState(null, "", "#" + name);
+}
+for (const [index, tab] of tabs.entries()) {
+  tab.addEventListener("click", () => selectTab(tab.dataset.tab, true));
+  tab.addEventListener("keydown", event => {
+    const movement = {ArrowLeft: -1, ArrowRight: 1}[event.key];
+    if (!movement) return;
+    event.preventDefault();
+    const target = tabs[(index + movement + tabs.length) % tabs.length];
+    selectTab(target.dataset.tab, true);
+    target.focus();
+  });
+}
+const hashTab = () => tabs.find(tab => "#" + tab.dataset.tab === location.hash)?.dataset.tab || "labels";
+window.addEventListener("hashchange", () => selectTab(hashTab()));
+selectTab(hashTab());
+byId("infrastructure-link").hidden = location.protocol === "file:";
+renderLabels();
+renderMentions();
+loadSamplePosts();
+</script>
+</html>

@@ -53,6 +53,14 @@ inbox. Keep the existing AppView recheck, assignment path and replay
 deduplication by post URI. Stop the Jetstream listener before switching
 transports. The polling adapter is a planned fallback.
 
+### First live result
+
+At 3:53 p.m. Pacific on December 3, 2026, Jetstream delivered the first
+allowlisted claim. The worker issued the Captain Picard Day job label and
+posted one direct reply about 1.5 seconds after the stream event. The
+labeler returned the signed assignment, and Bluesky AppView returned it
+when queried with the labeler selected.
+
 ## Offline verification
 
 Run the tests with an isolated checkout and synthetic records.

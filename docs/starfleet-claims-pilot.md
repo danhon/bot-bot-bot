@@ -61,6 +61,13 @@ posted one direct reply about 1.5 seconds after the stream event. The
 labeler returned the signed assignment, and Bluesky AppView returned it
 when queried with the labeler selected.
 
+At 4:12–4:13 p.m. Pacific, the same tester switched to the Painter job
+and then cleared it. The labeler negated the old job and granted the
+new one at the same timestamp. Removal negated the new job, after
+which the subscriber profile view showed no job label. Each command
+got exactly one direct reply, about one to one and a half seconds
+after its Jetstream event.
+
 ## Offline verification
 
 Run the tests with an isolated checkout and synthetic records.

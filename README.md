@@ -108,5 +108,6 @@ reopened or exported.
 
 The **Headline animation** view plays back a vacancy as Tracery fills its
 template, resolves bindings, and narrows each branch to the chosen wording.
+**Mad Libs** uses the same draft and lets you open or fill individual blanks.
 The [grammar optimization report](docs/starfleet-grammar-optimization.md)
 covers the headline formats, the include layout, and options for long notices.

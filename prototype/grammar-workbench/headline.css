@@ -87,6 +87,16 @@ main { padding-bottom: 2.5rem; }
 .action span { margin-left: .35rem; }
 .alert { margin: .6rem 0; color: var(--error); }
 .alert:empty { display: none; }
+.mode-switch { display: flex; flex-wrap: wrap; gap: .35rem; }
+.mode-switch button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #241421; }
+#manual-tools { padding: .72rem; border: 1px solid var(--edge); border-radius: .7rem; background: var(--panel); }
+#manual-tools p { color: var(--quiet); font-size: .87rem; }
+.manual-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; margin: .5rem 0; }
+.manual-actions label { display: inline-flex; align-items: center; gap: .34rem; padding: .3rem .35rem .3rem 0; }
+.manual-actions input { accent-color: var(--accent); }
+#manual-progress { text-align: left; }
+[data-mode="madlib"] .replay-grid { grid-template-columns: 1fr; }
+[data-mode="madlib"] :is(.trace-panel, .signal) { display: none; }
 .replay-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
@@ -154,6 +164,19 @@ main { padding-bottom: 2.5rem; }
   font: 750 .63em/1.75 var(--mono);
   overflow-wrap: anywhere;
 }
+.draft-text button.slot {
+  display: inline;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 2rem;
+  padding: .1rem .4rem;
+  margin: 0 .07rem;
+  font-size: .64em;
+  white-space: normal;
+}
+.draft-text button.slot[data-shared="true"] { color: var(--reused); border-color: #a488c3; background: #302340; }
+.draft-text .filled-slot { color: var(--rule); }
+.draft-text .filled-slot.reuse { color: var(--reused); }
 .draft-text .recent { color: var(--rule); animation: materialize 420ms ease-out both; }
 .draft-text .reuse.recent { color: var(--reused); }
 .draft-text .slot.recent { color: var(--ink); border-color: var(--rule); }
@@ -260,7 +283,7 @@ main { padding-bottom: 2.5rem; }
 @media (max-width: 760px) {
   .replay-grid { grid-template-columns: 1fr; }
   .trace { height: clamp(11rem, 34vh, 17rem); }
-  .transport { grid-row: 1; position: sticky; top: 0; z-index: 2; box-shadow: 0 .4rem 1rem #10111d88; }
+  .transport { grid-row: 2; position: sticky; top: 0; z-index: 2; box-shadow: 0 .4rem 1rem #10111d88; }
 }
 @media (max-width: 510px) {
   .shell { width: calc(100% - 1.2rem); }

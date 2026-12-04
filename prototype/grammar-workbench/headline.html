@@ -33,6 +33,19 @@
     <p id="alert" role="status" class="alert">Loading the Starfleet grammar…</p>
 
     <section id="replay" aria-label="Headline replay" hidden>
+      <div class="mode-switch" role="group" aria-label="How to assemble the headline">
+        <button type="button" id="animate-mode" aria-pressed="true">Animate</button>
+        <button type="button" id="madlib-mode" aria-pressed="false">Mad Libs</button>
+      </div>
+      <section id="manual-tools" aria-label="Fill-in controls" hidden>
+        <p>Tap a blank to fill it. Shared values fill together.</p>
+        <div class="manual-actions">
+          <label><input type="checkbox" id="show-subrules"> Show subrules</label>
+          <button type="button" id="reset-blanks">Reset blanks</button>
+          <button type="button" id="fill-remaining" class="action">Fill remaining</button>
+        </div>
+        <p class="measure" id="manual-progress" role="status"></p>
+      </section>
       <div class="replay-grid">
         <section class="assembly" id="assembly" aria-labelledby="assembly-heading">
           <header class="panel-head">
@@ -67,7 +80,7 @@
         </section>
       </div>
 
-      <section class="transport" aria-label="Playback controls">
+      <section class="transport" id="transport" aria-label="Playback controls">
         <div class="transport-buttons">
           <button id="play" class="action" type="button">Play</button>
           <button id="previous" type="button" aria-label="Previous step" title="Previous step">←</button>

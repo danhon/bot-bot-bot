@@ -18,6 +18,11 @@ const controls = {
   finish: element("finish"),
   scrub: element("scrub"),
   speed: element("speed"),
+  animateMode: element("animate-mode"),
+  madlibMode: element("madlib-mode"),
+  subrules: element("show-subrules"),
+  reset: element("reset-blanks"),
+  fillRemaining: element("fill-remaining"),
 };
 
 const display = {
@@ -40,6 +45,9 @@ const display = {
   outputLabel: element("output-label"),
   output: element("expanded"),
   notes: element("rule-notes"),
+  transport: element("transport"),
+  manualTools: element("manual-tools"),
+  manualProgress: element("manual-progress"),
 };
 
 let grammar;
@@ -50,6 +58,8 @@ let timer;
 let playing = false;
 let busy = false;
 let builtTree = [];
+let mode = parameters.get("mode") === "madlib" ? "madlib" : "animate";
+let manual;
 
 function readable(text) {
   return text.replace(/\\([#\[\]\\ ])/g, "$1");
@@ -147,6 +157,117 @@ function frontier(node, step, placeholder = `#${node.name}#`) {
   return pieces;
 }
 
+const slotLabels = {
+  this_location: "duty station", this_ship: "ship", wanted_type: "deployment notice",
+  wanted_to_apply: "application instructions", wanted_to_apply_arts: "application instructions",
+  vacancy_type: "vacancy type", engineering_product: "equipment", arts_jobs: "arts role",
+  has_led_to: "cause", multiple_postings_specifically: "urgent role",
+};
+
+function resetManual() {
+  manual = {opened: new Set(), filled: new Set(), saved: new Set(), last: null};
+  let node = model.top;
+  while (node) {
+    manual.opened.add(node);
+    const slots = node.parts.filter(part => part.node);
+    if (slots.length !== 1 || node.parts.some(part => part.text?.trim())) break;
+    node = slots[0].node;
+  }
+}
+
+function fillSlot(node) {
+  manual.filled.add(node);
+  const pending = [node];
+  while (pending.length) {
+    const item = pending.pop();
+    if (item.reuse) manual.saved.add(item.reuse);
+    pending.push(...item.children);
+  }
+}
+
+function manualParts(node) {
+  const text = readable(node.output);
+  if (manual.filled.has(node) || manual.saved.has(node.reuse) || !text.trim()) {
+    return [{text, owner: node}];
+  }
+  if (!manual.opened.has(node)) return [{owner: node, slot: true}];
+  const parts = node.parts.flatMap(part => part.node ? manualParts(part.node) : [part]);
+  return parts.some(part => part.slot) ? parts : [{text, owner: node}];
+}
+
+function manualButton(node, index) {
+  const open = controls.subrules.checked && node.parts.some(part => part.node?.output.trim());
+  const label = Object.hasOwn(slotLabels, node.name) ? slotLabels[node.name] : node.name.replaceAll("_", " ");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "slot";
+  button.textContent = label;
+  button.setAttribute("aria-label", `${open ? "Open" : "Fill"} ${label}`);
+  button.dataset.shared = Boolean(node.reuse);
+  button.disabled = busy;
+  button.addEventListener("click", () => {
+    if (open) manual.opened.add(node);
+    else fillSlot(node);
+    manual.last = {node, open};
+    renderManual();
+    const slots = display.text.querySelectorAll("button.slot");
+    const focus = slots[Math.min(index, slots.length - 1)] || controls.reset;
+    focus.focus({preventScroll: true});
+  });
+  return button;
+}
+
+function renderManual() {
+  const parts = manualParts(model.top);
+  const count = parts.filter(part => part.slot).length;
+  const complete = count === 0;
+  display.heading.textContent = complete ? "Assembled vacancy" : "Fill in the vacancy";
+  display.length.textContent = complete ? `${draft.length} / 300 · ${draft.fits ? "Fits" : "Over limit"}` : "";
+  display.length.classList.toggle("over", complete && !draft.fits);
+
+  if (complete) {
+    display.text.textContent = draft.text;
+  } else {
+    let slotIndex = 0;
+    display.text.replaceChildren(...parts.map(part => {
+      if (part.slot) return manualButton(part.owner, slotIndex++);
+      if (!part.owner || (part.owner !== manual.last?.node && !manual.saved.has(part.owner.reuse))) {
+        return document.createTextNode(part.text);
+      }
+      const filled = document.createElement("span");
+      filled.textContent = part.text;
+      filled.className = part.owner.reuse ? "filled-slot reuse" : "filled-slot";
+      if (part.owner === manual.last?.node) filled.classList.add("recent");
+      return filled;
+    }));
+  }
+  display.manualProgress.textContent = complete ? "All blanks filled." : `${count} ${count === 1 ? "blank" : "blanks"} visible`;
+  updateBindings(model.saved.filter(item => manual.saved.has(item)), manual.last?.node);
+
+  if (manual.last) {
+    const {node, open} = manual.last;
+    updateInspector({kind: node.reuse ? "reuse" : "rule", item: node});
+    display.kind.textContent = open ? "Subrules opened" : node.reuse ? "Shared value filled" : "Blank filled";
+    display.output.textContent = manualParts(node).map(part => part.slot ? `#${part.owner.name}#` : part.text).join("");
+  } else {
+    updateInspector({kind: "ready"});
+    display.output.textContent = "Pick a blank to see the grammar rule behind it.";
+  }
+  controls.fillRemaining.disabled = busy || complete;
+  controls.reset.disabled = busy;
+  controls.subrules.disabled = busy;
+}
+
+function updateBindings(saved, active) {
+  display.binds.hidden = saved.length === 0;
+  display.bindings.replaceChildren(...saved.map(item => {
+    const chip = document.createElement("li");
+    chip.textContent = `${item.name} = ${readable(item.output)}`;
+    chip.classList.toggle("recent", item === active || item === active?.reuse);
+    return chip;
+  }));
+}
+
 function updateDraft(event) {
   const finished = event.kind === "finished";
   const pieces = finished ? [{text: draft.text}] : frontier(model.top, frame);
@@ -164,14 +285,7 @@ function updateDraft(event) {
     }
     return span;
   }));
-  const saved = model.saved.filter(item => item.store <= frame);
-  display.binds.hidden = saved.length === 0;
-  display.bindings.replaceChildren(...saved.map(item => {
-    const chip = document.createElement("li");
-    chip.textContent = `${item.name} = ${readable(item.output)}`;
-    chip.classList.toggle("recent", item === event.item || item === event.item?.reuse);
-    return chip;
-  }));
+  updateBindings(model.saved.filter(item => item.store <= frame), event.item);
   display.signal.style.width = `${frame / model.last * 100}%`;
 }
 
@@ -294,6 +408,23 @@ function stop() {
   updateControls();
 }
 
+function showMode(next) {
+  mode = next;
+  stop();
+  const interactive = mode === "madlib";
+  controls.animateMode.setAttribute("aria-pressed", !interactive);
+  controls.madlibMode.setAttribute("aria-pressed", interactive);
+  display.replay.dataset.mode = mode;
+  display.transport.hidden = interactive;
+  display.manualTools.hidden = !interactive;
+  if (!model) return;
+  if (interactive) renderManual();
+  else render(frame);
+  const query = new URLSearchParams({seed: draft.seed, format: draft.requested});
+  if (interactive) query.set("mode", mode);
+  history.replaceState(null, "", `?${query}`);
+}
+
 function play() {
   if (frame === model.last) render(0);
   playing = true;
@@ -323,6 +454,7 @@ async function loadDraft(seed, format) {
   stop();
   busy = true;
   updateControls();
+  if (mode === "madlib" && model) renderManual();
   controls.newDraw.disabled = true;
   controls.useSeed.disabled = true;
   display.alert.textContent = "Drawing a vacancy…";
@@ -338,10 +470,11 @@ async function loadDraft(seed, format) {
     controls.format.value = format;
     controls.seed.value = seed;
     controls.scrub.max = model.last;
-    history.replaceState(null, "", `?seed=${seed}&format=${encodeURIComponent(format)}`);
+    frame = 0;
+    resetManual();
     display.alert.textContent = "";
-    render(0);
-    if (!reducedMotion.matches) play();
+    showMode(mode);
+    if (mode === "animate" && !reducedMotion.matches) play();
   } catch (error) {
     display.alert.textContent = error.message;
   } finally {
@@ -349,6 +482,7 @@ async function loadDraft(seed, format) {
     controls.newDraw.disabled = false;
     controls.useSeed.disabled = false;
     updateControls();
+    if (mode === "madlib" && model) renderManual();
   }
 }
 
@@ -364,6 +498,19 @@ controls.previous.addEventListener("click", () => jump(frame - 1));
 controls.next.addEventListener("click", () => jump(frame + 1));
 controls.finish.addEventListener("click", () => jump(model.last));
 controls.scrub.addEventListener("input", event => jump(Number(event.target.value)));
+controls.animateMode.addEventListener("click", () => showMode("animate"));
+controls.madlibMode.addEventListener("click", () => showMode("madlib"));
+controls.subrules.addEventListener("change", () => renderManual());
+controls.reset.addEventListener("click", () => {
+  resetManual();
+  renderManual();
+});
+controls.fillRemaining.addEventListener("click", () => {
+  fillSlot(model.top);
+  manual.last = {node: model.top, open: false};
+  renderManual();
+  controls.reset.focus({preventScroll: true});
+});
 reducedMotion.addEventListener("change", event => { if (event.matches) stop(); });
 
 async function start() {

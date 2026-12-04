@@ -55,6 +55,13 @@ async function check(browser, mobile) {
     await page.clock.install({ time: new Date(now) });
     await page.clock.setFixedTime(new Date(now));
   }
+  if (!live && !mobile) {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: app });
+  }
+  if (!live && mobile) {
+    await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  }
+
   const blueskyCalls = [];
   const apiStatuses = [];
   const failures = [];
@@ -239,6 +246,28 @@ async function check(browser, mobile) {
   await disclosure.click();
   assert.equal(await notice.innerText(), text);
 
+  const compose = new URL(await firstJob.getByRole("link", { name: "Share on Bluesky" }).getAttribute("href"));
+  assert.equal(compose.origin + compose.pathname, "https://bsky.app/intent/compose");
+  const draft = compose.searchParams.get("text");
+  const shareUrl = new URL(draft.split("\n\n").at(-1));
+  assert.equal(shareUrl.origin, app);
+  assert.equal(shareUrl.search, "");
+  assert.match(shareUrl.hash, /^#job\.v1\./);
+  assert.ok([first[0], rank, specialty, posting].every(value => draft.includes(value)));
+  assert.ok(Array.from(new Intl.Segmenter("en", { granularity: "grapheme" }).segment(draft)).length <= 300);
+  assert.ok(!draft.includes(handle) && !draft.includes(did));
+  if (!live) {
+    await firstJob.getByRole("button", { name: "Copy share link" }).click();
+    if (mobile) {
+      const input = firstJob.getByRole("textbox", { name: "Vacancy share link" });
+      await input.waitFor();
+      assert.equal(await input.inputValue(), shareUrl.href);
+    } else {
+      await firstJob.getByText("Vacancy link copied.").waitFor();
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), shareUrl.href);
+    }
+  }
+
   const assignmentNames = () => jobs.evaluateAll(cards => cards.map(card =>
     [card.querySelector("h3").textContent, card.querySelectorAll("dd")[1].textContent].join(" / ")));
   const firstAssignments = await assignmentNames();
@@ -287,6 +316,23 @@ async function check(browser, mobile) {
     await waitForResults();
     assert.equal(blueskyCalls.length, previousCalls);
   }
+  const callsBeforeShare = blueskyCalls.length;
+  await page.goto(shareUrl.href);
+  await page.reload();
+  await page.getByRole("heading", { name: "Shared vacancy" }).waitFor();
+  assert.equal(await jobs.count(), 1);
+  assert.equal(await titles.first().innerText(), first[0]);
+  assert.deepEqual(await jobs.first().locator("dd").allTextContents(), [rank, specialty, posting]);
+  assert.equal(await jobs.first().locator(".vacancy-copy").innerText(), text);
+  assert.equal(await field.inputValue(), "");
+  assert.equal(blueskyCalls.length, callsBeforeShare);
+
+  shareUrl.hash = "job.v1.unknown.1.1.1.1.1";
+  await page.goto(shareUrl.href);
+  await page.getByText("This vacancy link is invalid", { exact: false }).waitFor();
+  assert.equal(await jobs.count(), 0);
+  assert.equal(blueskyCalls.length, callsBeforeShare);
+
   assert.deepEqual(failures, []);
   console.log(JSON.stringify({ layout: mobile ? "mobile" : "desktop", status, apiStatuses, first: firstAssignments, second }));
   await page.close();

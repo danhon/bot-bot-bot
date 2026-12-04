@@ -265,7 +265,7 @@ input[aria-invalid="true"] { border-color: var(--coral); }
   margin-top: 1.05rem;
 }
 
-button {
+button, .compose-link {
   min-height: 2.875rem;
   padding: .6rem 1rem;
   border: 1px solid transparent;
@@ -278,7 +278,7 @@ button {
   font-weight: 760;
 }
 
-button:hover { background: #ffca9e; }
+button:hover, .compose-link:hover { background: #ffca9e; }
 button:disabled { cursor: default; opacity: .65; }
 
 button.secondary {
@@ -382,6 +382,17 @@ button.secondary:hover { background: #2a2037; }
   line-height: 1.6;
   white-space: pre-wrap;
 }
+
+.compose-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.share-actions { margin-top: .75rem; }
+.share-actions input { flex-basis: 100%; }
+.share-status { flex-basis: 100%; margin: 0; }
+.share-status:empty { display: none; }
 
 .next { justify-content: space-between; }
 .next .help { margin: 0; }

@@ -212,7 +212,7 @@ async function rankJobs(evidence, signal) {
   const bestJobs = new Map();
   const specialtiesByPool = new Map();
   let sliceStart = performance.now();
-  for (const [familyIndex, { roles, specialties, vacancies }] of CATALOG.families.entries()) {
+  for (const [familyIndex, { id: familyId, roles, specialties, vacancies }] of CATALOG.families.entries()) {
     if (!specialtiesByPool.has(specialties)) {
       const matched = specialties.filter(specialty => evidence.has(specialty));
       matched.sort((left, right) => evidence.get(right).posts.size - evidence.get(left).posts.size ||
@@ -241,7 +241,7 @@ async function rankJobs(evidence, signal) {
         const overlap = sharedPosts(roleScore?.posts, specialtyScore?.posts);
         const matchedPosts = (roleScore?.posts.size || 0) + (specialtyScore?.posts.size || 0) - overlap;
         const topics = [...new Set([...(specialtyScore?.terms || []), ...(roleScore?.terms || [])])];
-        const candidate = { role, specialty, vacancies, position, matchingParts, overlap, matchedPosts, topics };
+        const candidate = { familyId, role, specialty, vacancies, position, matchingParts, overlap, matchedPosts, topics };
         if (!best || compareJobs(candidate, best) < 0) best = candidate;
       }
       bestJobs.set(role.name, best);
@@ -250,7 +250,8 @@ async function rankJobs(evidence, signal) {
 
   const { ranks, postings } = CATALOG;
   const postingStart = Math.floor(Math.random() * postings.length);
-  return [...bestJobs.values()].sort(compareJobs).map(({ role, specialty, vacancies, topics }, index) => ({
+  return [...bestJobs.values()].sort(compareJobs).map(({ familyId, role, specialty, vacancies, topics }, index) => ({
+    familyId,
     role: role.name,
     specialty: specialty.name,
     rank: ranks[Math.floor(Math.random() * ranks.length)].name,
@@ -438,7 +439,97 @@ field.addEventListener("keydown", event => {
   }
 });
 
-function renderJobs() {
+const SHARE_FIELDS = ["role", "specialty", "rank", "posting", "template"];
+const SHARE_PREFIX = "#job.v1.";
+const SHARE_KEY = /^[0-9a-z]{1,7}$/;
+const POST_SEGMENTER = new Intl.Segmenter("en", { granularity: "grapheme" });
+
+// Use the catalog values, rather than array positions, so reordering keeps links valid.
+function shareKey(value) {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index++) {
+    hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+function vacancyShareUrl(assignment) {
+  const url = new URL(location.pathname, location.origin);
+  const keys = SHARE_FIELDS.map(field => shareKey(assignment[field]));
+  url.hash = SHARE_PREFIX + [assignment.familyId, ...keys].join(".");
+  return url.href;
+}
+
+function findSharedValue(options, key) {
+  const matches = new Set(options.filter(value => shareKey(value) === key));
+  return matches.size === 1 ? matches.values().next().value : undefined;
+}
+
+function sharedVacancy(hash) {
+  if (!hash.startsWith(SHARE_PREFIX) || hash.length > 100) return null;
+  const [familyId, ...keys] = hash.slice(SHARE_PREFIX.length).split(".");
+  if (keys.length !== SHARE_FIELDS.length || keys.some(key => !SHARE_KEY.test(key))) return null;
+  const family = CATALOG.families.find(candidate => candidate.id === familyId);
+  if (!family) return null;
+
+  const values = [family.roles.map(role => role.name), family.specialties.map(specialty => specialty.name),
+    CATALOG.ranks.map(rank => rank.name), CATALOG.postings.map(posting => posting.name), family.vacancies];
+  const [role, specialty, rank, posting, template] = values.map((options, index) => findSharedValue(options, keys[index]));
+  if (!(role && specialty && rank && posting && template)) return null;
+  return { familyId, role, specialty, rank, posting, template, topics: [] };
+}
+
+function blueskyDraft(assignment, shareUrl) {
+  const { rank, role, specialty, posting } = assignment;
+  const summary = `My Starfleet assignment\n${rank} · ${role}\n${specialty} · ${posting}`;
+  const parts = Array.from(POST_SEGMENTER.segment(summary), ({ segment }) => segment);
+  const available = 300 - shareUrl.length - 2;
+  const text = parts.length <= available ? summary : parts.slice(0, available - 1).join("") + "…";
+  const draft = new URL("https://bsky.app/intent/compose");
+  draft.searchParams.set("text", text + "\n\n" + shareUrl);
+  return draft.href;
+}
+
+function vacancyShareActions(assignment) {
+  const url = vacancyShareUrl(assignment);
+  const actions = document.createElement("div");
+  actions.className = "actions share-actions";
+  const bluesky = document.createElement("a");
+  bluesky.className = "compose-link";
+  bluesky.textContent = "Share on Bluesky";
+  bluesky.href = blueskyDraft(assignment, url);
+  bluesky.target = "_blank";
+  bluesky.rel = "noopener noreferrer";
+
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "secondary";
+  copy.textContent = "Copy share link";
+  const status = document.createElement("p");
+  status.className = "help share-status";
+  status.setAttribute("role", "status");
+  const fallback = document.createElement("input");
+  fallback.value = url;
+  fallback.readOnly = true;
+  fallback.hidden = true;
+  fallback.setAttribute("aria-label", "Vacancy share link");
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      fallback.hidden = true;
+      status.textContent = "Vacancy link copied.";
+    } catch {
+      fallback.hidden = false;
+      fallback.focus();
+      fallback.select();
+      status.textContent = "Copy the selected link to share this vacancy.";
+    }
+  });
+  actions.append(bluesky, copy, fallback, status);
+  return actions;
+}
+
+function renderJobs(shared = false) {
   const batch = ranked.slice(offset, offset + BATCH_SIZE);
   byId("jobs").replaceChildren(...batch.map(assignment => {
     const { role, specialty, rank, posting, topics, template } = assignment;
@@ -470,12 +561,13 @@ function renderJobs() {
     const notice = document.createElement("div");
     notice.className = "vacancy-copy";
     notice.textContent = template.replace(/\{\{(role|specialty|rank|posting)\}\}/g, (_, field) => assignment[field]);
-    disclosure.append(summary, notice);
+    disclosure.open = shared;
+    disclosure.append(summary, notice, vacancyShareActions(assignment));
     item.append(disclosure);
     return item;
   }));
-  byId("batch-status").textContent = "Showing " + (offset + 1) + "–" + (offset + batch.length) + " of " + ranked.length + " jobs";
-  more.hidden = offset + BATCH_SIZE >= ranked.length;
+  byId("batch-status").textContent = shared ? "" : "Showing " + (offset + 1) + "–" + (offset + batch.length) + " of " + ranked.length + " jobs";
+  more.hidden = shared || offset + BATCH_SIZE >= ranked.length;
   byId("result-title").focus();
 }
 
@@ -484,6 +576,8 @@ async function showResults(evidence, message, request) {
   if (lookupRequest !== request) return;
   ranked = jobs;
   offset = 0;
+  if (location.hash.startsWith("#job.")) history.replaceState(null, "", location.pathname + location.search);
+  byId("result-title").textContent = "Job suggestions";
   byId("result-status").textContent = message;
   byId("results").hidden = false;
   renderJobs();
@@ -590,3 +684,18 @@ more.addEventListener("click", () => {
   offset += BATCH_SIZE;
   renderJobs();
 });
+
+function showSharedVacancy() {
+  if (!location.hash.startsWith("#job.")) return;
+  const vacancy = sharedVacancy(location.hash);
+  cancelLookup();
+  ranked = vacancy ? [vacancy] : [];
+  offset = 0;
+  byId("result-title").textContent = "Shared vacancy";
+  byId("result-status").textContent = vacancy ? "" : "This vacancy link is invalid or its catalog entry has changed. Try finding a new assignment.";
+  byId("results").hidden = false;
+  renderJobs(true);
+}
+
+window.addEventListener("hashchange", showSharedVacancy);
+showSharedVacancy();

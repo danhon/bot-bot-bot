@@ -55,7 +55,7 @@ inbox. Keep the existing AppView recheck, assignment path and replay
 deduplication by post URI. Stop the Jetstream listener before switching
 transports. The polling adapter is a planned fallback.
 
-### First live result
+### Live results
 
 At 3:53 p.m. Pacific on December 3, 2026, Jetstream delivered the first
 allowlisted claim. The worker issued the Captain Picard Day job label and
@@ -83,6 +83,12 @@ At 5:22 p.m. Pacific, Bluesky AppView returned the existing 47 jobs and
 all 47 approved duty stations. The Posting-aware worker took over for
 the same tester through the original 5:49 p.m. cutoff. The listener
 continued from its existing Jetstream cursor.
+
+At 5:26 p.m. Pacific, the tester claimed the Captain Picard Day job
+and set their Posting to Tranquility Base. Bluesky AppView returned
+both active labels together for a viewer with the labeler selected.
+The bot sent one direct reply to each command, 1.76 and 0.96 seconds
+after their Jetstream events, respectively.
 
 ## Offline verification
 

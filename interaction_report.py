@@ -94,6 +94,17 @@ def collect(fetch_page, start: datetime, end: datetime) -> list[Interaction]:
     raise ValueError("Bluesky returned too many notification pages for this report")
 
 
+def notification_error(response: httpx.Response) -> str | None:
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    code = body.get("error") if isinstance(body, dict) else None
+    if isinstance(code, str) and len(code) <= 64 and code.isascii() and code.isalnum():
+        return code
+    return None
+
+
 def read_account(bot_id: str, start: datetime, end: datetime, state_dir: Path) -> list[Interaction]:
     account = get_account(bot_id, require_did=True)
     with use_session(state_dir, bot_id, account) as saved:
@@ -104,18 +115,31 @@ def read_account(bot_id: str, start: datetime, end: datetime, state_dir: Path) -
             saved["on_session"](updated)
             session = updated
 
-        with BlueskyClient(account.pds, account.handle, account.app_password, langs=["en"],
-                           session=session, on_session=remember, timeout=10) as client:
-            verify_account(client, account)
-        if session is None:
-            raise AccountError("Bluesky did not return a usable session")
+        def authenticate(existing):
+            with BlueskyClient(account.pds, account.handle, account.app_password, langs=["en"],
+                               session=existing, on_session=remember, timeout=10) as client:
+                verify_account(client, account)
+            if session is None:
+                raise AccountError("Bluesky did not return a usable session")
 
+        authenticate(session)
         url = f"{account.pds.rstrip('/')}/xrpc/app.bsky.notification.listNotifications"
-        headers = {"Authorization": f"Bearer {session.access_jwt}"}
+        signed_in_again = False
         with httpx.Client(timeout=12) as client:
             def fetch_page(cursor):
+                nonlocal signed_in_again
                 params = {"limit": 100, "cursor": cursor} if cursor else {"limit": 100}
+                headers = {"Authorization": f"Bearer {session.access_jwt}"}
                 response = client.get(url, params=params, headers=headers)
+                if not signed_in_again and (
+                    response.status_code == 401 or
+                    (response.status_code == 400 and notification_error(response) in ("ExpiredToken", "InvalidToken"))
+                ):
+                    # The token can expire after verification. Keep the current page.
+                    authenticate(None)
+                    signed_in_again = True
+                    headers["Authorization"] = f"Bearer {session.access_jwt}"
+                    response = client.get(url, params=params, headers=headers)
                 response.raise_for_status()
                 return response.json()
 
@@ -210,7 +234,8 @@ def main() -> int:
         else:
             print("This hour's interaction report has already been sent")
     except httpx.HTTPStatusError as exc:
-        print(f"Bluesky notifications returned HTTP {exc.response.status_code}", file=sys.stderr)
+        code = notification_error(exc.response) or "no XRPC error code"
+        print(f"Bluesky notifications returned HTTP {exc.response.status_code} ({code})", file=sys.stderr)
         return 1
     except (AccountError, BlueskyError, httpx.HTTPError, OSError, sqlite3.Error,
             subprocess.SubprocessError, ValueError, KeyError) as exc:

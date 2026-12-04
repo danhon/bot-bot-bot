@@ -1,9 +1,17 @@
+@font-face {
+  font-family: Antonio;
+  src: url("antonio-700.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
   font-family: system-ui, sans-serif;
   color: #f4eff9;
   background: #08070a;
-  --display-font: "Aptos Narrow", "Arial Narrow", "Liberation Sans Narrow", system-ui, sans-serif;
+  --display-font: Antonio, "Aptos Narrow", "Arial Narrow", "Liberation Sans Narrow", system-ui, sans-serif;
   --mono: ui-monospace, "Courier New", monospace;
   --background: #08070a;
   --panel: #121018;
@@ -93,15 +101,15 @@ main {
 h1, h2, h3 {
   margin: 0;
   font-family: var(--display-font);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .intro h1 {
   color: var(--amber);
   font-size: clamp(2.95rem, 8.4vw, 7.35rem);
-  line-height: .93;
+  line-height: 1.03;
   text-transform: uppercase;
-  letter-spacing: -.035em;
+  letter-spacing: -.015em;
   overflow-wrap: anywhere;
 }
 

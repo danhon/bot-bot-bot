@@ -18,6 +18,10 @@ python3 generate_catalog.py > public/catalog.js
 
 With Playwright and Chromium installed, run `node verify-preview.cjs` for desktop and mobile checks with controlled Bluesky responses. Set `STARFLEET_TEST_REAL_CATALOG=1` to use the generated catalog with the same responses, or pass a running preview URL to exercise the public API.
 
+The headings use a self-hosted Antonio Bold webfont from Google Fonts. Long
+notices and controls use the system font. The distribution includes the
+font’s [SIL Open Font License](public/antonio-OFL.txt).
+
 ## Fleet deployment
 
 Run `make deploy` from `recommender/` in the fleet checkout. The fleet gate

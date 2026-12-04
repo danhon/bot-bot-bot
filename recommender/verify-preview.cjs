@@ -70,7 +70,8 @@ async function check(browser, mobile) {
     if (url.origin === app) {
       if (live) return route.continue();
       const name = url.pathname === "/" ? "index.html" : path.basename(url.pathname);
-      const contentType = name.endsWith(".html") ? "text/html" : name.endsWith(".css") ? "text/css" : "text/javascript";
+      const types = { ".html": "text/html", ".css": "text/css", ".woff2": "font/woff2", ".js": "text/javascript" };
+      const contentType = types[path.extname(name)] || "text/plain";
       const body = name === "catalog.js" && !process.env.STARFLEET_TEST_REAL_CATALOG
         ? "const CATALOG = " + JSON.stringify(fixtureCatalog) + ";"
         : await readFile(path.join(__dirname, "public", name)).catch(() => "");
@@ -138,6 +139,10 @@ async function check(browser, mobile) {
   });
 
   await page.goto(preview);
+  assert.equal(await page.evaluate(async () => {
+    const [font] = await document.fonts.load("700 48px Antonio");
+    return font?.status;
+  }), "loaded");
   const field = page.getByRole("combobox", { name: "Your Bluesky account" });
   const options = page.getByRole("option");
   const handle = live ? process.env.STARFLEET_TEST_HANDLE || "bsky.app" : "visitor.example";

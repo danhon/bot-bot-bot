@@ -13,10 +13,12 @@
 <body>
   <main>
     <header class="intro">
-      <h1>Starfleet Jobs</h1>
-      <p>Find your fictional Starfleet assignment.</p>
+      <div class="intro-copy">
+        <h1>Starfleet Jobs</h1>
+        <p>Find your fictional Starfleet assignment.</p>
+      </div>
     </header>
-    <section class="panel lookup">
+    <section class="panel lookup" aria-label="Find a Starfleet assignment">
       <form id="account-form">
         <label for="account">Your Bluesky account</label>
         <div class="field">
@@ -36,6 +38,12 @@
         <p id="lookup-status" class="message" role="status"></p>
         <progress id="lookup-progress" aria-label="Finding Starfleet vacancies" hidden></progress>
       </form>
+      <div class="schematic" aria-hidden="true">
+        <div class="schematic-ring"></div>
+        <div class="schematic-core"></div>
+        <div class="schematic-bank schematic-bank-left"></div>
+        <div class="schematic-bank schematic-bank-right"></div>
+      </div>
     </section>
     <section id="results" class="panel results" aria-labelledby="result-title" hidden>
       <h2 id="result-title" tabindex="-1">Job suggestions</h2>
@@ -46,6 +54,9 @@
         <p id="batch-status" class="help" role="status"></p>
       </div>
     </section>
+    <footer>
+      <a href="https://github.com/meWho3000/System47-Releases">LCARS design inspiration · System 47</a>
+    </footer>
   </main>
 </body>
 </html>

@@ -22,6 +22,7 @@ services:
     build:
       context: .
       dockerfile: share/Dockerfile
+      args: [GIT_SHA, BUILD_TIME]
     restart: unless-stopped
     mem_limit: 128m
     mem_reservation: 32m

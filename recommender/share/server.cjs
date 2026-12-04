@@ -7,6 +7,7 @@ const { runInNewContext } = require("node:vm");
 const vacancyShare = require("../public/share-code.js");
 const { WIDTH, HEIGHT, renderCard } = require("./card.cjs");
 
+const health = JSON.stringify({ status: "ok", build_sha: process.env.GIT_SHA, build_time: process.env.BUILD_TIME });
 const SITE_URL = "https://bots.experiments.verylittlegravitas.com/starfleetjobs/";
 const VACANCY_PATH = /^\/starfleetjobs\/v\/(job\.v1\.[a-z0-9.-]{1,93})(\/card\.png)?$/;
 const catalogFile = join(__dirname, "../public/catalog.js");
@@ -93,7 +94,7 @@ function handle(request, response) {
     response.setHeader("Allow", "GET, HEAD");
     return respond(response, 405, "text/plain; charset=utf-8", "Method not allowed.\n");
   }
-  if (path === "/healthz") return respond(response, 200, "application/json", '{"status":"ok"}\n');
+  if (path === "/healthz") return respond(response, 200, "application/json", health + "\n");
 
   const match = VACANCY_PATH.exec(path);
   const assignment = match && vacancyShare.decode(match[1], catalog);

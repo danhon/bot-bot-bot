@@ -36,6 +36,7 @@
       <div class="mode-switch" role="group" aria-label="How to assemble the headline">
         <button type="button" id="animate-mode" aria-pressed="true">Animate</button>
         <button type="button" id="madlib-mode" aria-pressed="false">Mad Libs</button>
+        <button type="button" id="tree-mode" aria-pressed="false">Tree</button>
       </div>
       <section id="manual-tools" aria-label="Fill-in controls" hidden>
         <p>Tap a blank to fill it. Shared values fill together.</p>
@@ -46,7 +47,7 @@
         </div>
         <p class="measure" id="manual-progress" role="status"></p>
       </section>
-      <div class="replay-grid">
+      <div class="replay-grid" id="replay-grid">
         <section class="assembly" id="assembly" aria-labelledby="assembly-heading">
           <header class="panel-head">
             <div>
@@ -55,6 +56,7 @@
             </div>
             <span id="draft-length" class="measure"></span>
           </header>
+          <div id="choice-reel" class="choice-reel" aria-hidden="true" hidden></div>
           <div id="draft-text" class="draft-text" aria-label="Vacancy text"></div>
           <div class="signal" aria-hidden="true"><span id="signal-bar"></span></div>
           <section class="variables" id="binds" aria-label="Saved values" hidden>
@@ -79,6 +81,29 @@
           </div>
         </section>
       </div>
+
+      <section id="tree-explorer" class="tree-explorer" aria-labelledby="tree-heading" hidden>
+        <header class="panel-head">
+          <div><p class="label" id="tree-format"></p><h2 id="tree-heading">Expansion tree</h2></div>
+          <button type="button" id="tree-back">Back</button>
+        </header>
+        <label class="tree-search">Find a rule or value
+          <input type="search" id="tree-search" placeholder="e.g. Starbase 234">
+        </label>
+        <p class="tree-muted" id="tree-search-status" role="status" hidden></p>
+        <ul class="tree-results" id="tree-results" aria-label="Matching rules" hidden></ul>
+        <nav class="tree-path" id="tree-path" aria-label="Rule path"></nav>
+        <div class="tree-map">
+          <article class="tree-current" id="tree-current" tabindex="-1">
+            <p class="label" id="tree-kind"></p>
+            <h3 id="tree-rule"></h3>
+            <p id="tree-preview"></p>
+          </article>
+          <ul class="tree-branches" id="tree-branches" aria-label="Child branches"></ul>
+        </div>
+        <div id="tree-related" class="tree-related" hidden></div>
+        <details class="tree-full"><summary>Read full draft</summary><p id="tree-draft"></p></details>
+      </section>
 
       <section class="transport" id="transport" aria-label="Playback controls">
         <div class="transport-buttons">

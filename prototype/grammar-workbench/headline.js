@@ -20,6 +20,7 @@ const controls = {
   speed: element("speed"),
   animateMode: element("animate-mode"),
   madlibMode: element("madlib-mode"),
+  treeMode: element("tree-mode"),
   subrules: element("show-subrules"),
   reset: element("reset-blanks"),
   fillRemaining: element("fill-remaining"),
@@ -48,6 +49,8 @@ const display = {
   transport: element("transport"),
   manualTools: element("manual-tools"),
   manualProgress: element("manual-progress"),
+  replayGrid: element("replay-grid"),
+  choiceReel: element("choice-reel"),
 };
 
 let grammar;
@@ -58,8 +61,11 @@ let timer;
 let playing = false;
 let busy = false;
 let builtTree = [];
-let mode = parameters.get("mode") === "madlib" ? "madlib" : "animate";
+let mode = ["madlib", "tree"].includes(parameters.get("mode")) ? parameters.get("mode") : "animate";
 let manual;
+let manualTimer;
+let treeNode;
+let treeHistory = [];
 
 function readable(text) {
   return text.replace(/\\([#\[\]\\ ])/g, "$1");
@@ -113,14 +119,16 @@ function templateParts(text, children) {
 function replayModel(tree) {
   const events = [{kind: "ready"}];
   const saved = [];
+  const nodes = [];
   const scope = new Map();
-  function trace(node) {
-    const item = {...node, appear: events.length, children: []};
+  function trace(node, parent = null) {
+    const item = {...node, appear: events.length, children: [], parent};
+    nodes.push(item);
     let firstRule = 0;
     if (node.kind === "rule") {
       for (const child of node.children) {
         if (child.kind !== "binding") break;
-        item.children.push(trace(child));
+        item.children.push(trace(child, item));
         firstRule += 1;
       }
     }
@@ -131,7 +139,7 @@ function replayModel(tree) {
     item.start = events.length;
     item.reuse = reuse ? bound : null;
     events.push({kind: reuse ? "reuse" : node.kind, item});
-    item.children.push(...node.children.slice(firstRule).map(trace));
+    item.children.push(...node.children.slice(firstRule).map(child => trace(child, item)));
     if (node.kind === "binding") {
       item.store = events.length;
       saved.push(item);
@@ -144,7 +152,61 @@ function replayModel(tree) {
   }
   const top = trace(tree);
   events.push({kind: "finished"});
-  return {top, events, saved, last: events.length - 1};
+  return {top, events, saved, nodes, last: events.length - 1};
+}
+
+function reelChoices(node) {
+  const options = grammar.source[node.name]?.choices;
+  if (!options?.includes(node.selected)) return [];
+  const others = Array.from(new Set(options)).filter(choice => choice !== node.selected);
+  if (!others.length) return [];
+  const offset = node.start % others.length;
+  return others.slice(offset).concat(others.slice(0, offset)).slice(0, 4).concat(node.selected);
+}
+
+function makeReel(choices, duration) {
+  const reel = document.createElement("span");
+  reel.className = "reel-window";
+  reel.setAttribute("aria-hidden", "true");
+  const strip = document.createElement("span");
+  strip.className = "reel-strip";
+  strip.style.setProperty("--reel-duration", `${duration}ms`);
+  strip.style.setProperty("--reel-stop", `${-2 * (choices.length - 1)}em`);
+  strip.append(...choices.map(choice => {
+    const line = document.createElement("span");
+    line.textContent = readable(choice).replace(/\s+/g, " ").trim() || "(blank)";
+    return line;
+  }));
+  reel.append(strip);
+  return reel;
+}
+
+function choicesForSlot(node) {
+  const startingNode = node.reuse || node;
+  const choices = reelChoices(startingNode);
+  if (choices.some(choice => !choice.includes("#"))) return choices;
+  for (const child of startingNode.children) {
+    if (child.reuse) continue;
+    const nested = choicesForSlot(child);
+    if (nested.length) return nested;
+  }
+  return choices;
+}
+
+function updateReel(event, advancing) {
+  if (!advancing || event.kind === "finished" || reducedMotion.matches) {
+    display.choiceReel.hidden = true;
+    return;
+  }
+  if (event.kind !== "rule") return;
+  const choices = reelChoices(event.item);
+  if (!choices.length) return;
+  const label = document.createElement("span");
+  label.className = "choice-reel-label";
+  label.textContent = `#${event.item.name}#`;
+  const duration = Math.min(365, DEFER_MS * .78 / Number(controls.speed.value));
+  display.choiceReel.replaceChildren(label, makeReel(choices, duration));
+  display.choiceReel.hidden = false;
 }
 
 function frontier(node, step, placeholder = `#${node.name}#`) {
@@ -173,6 +235,11 @@ function resetManual() {
     if (slots.length !== 1 || node.parts.some(part => part.text?.trim())) break;
     node = slots[0].node;
   }
+}
+
+function cancelManualReel() {
+  clearTimeout(manualTimer);
+  manualTimer = null;
 }
 
 function fillSlot(node) {
@@ -206,15 +273,134 @@ function manualButton(node, index) {
   button.dataset.shared = Boolean(node.reuse);
   button.disabled = busy;
   button.addEventListener("click", () => {
+    if (manualTimer) return;
+    const choices = !open && !reducedMotion.matches ? choicesForSlot(node) : [];
     if (open) manual.opened.add(node);
     else fillSlot(node);
     manual.last = {node, open};
-    renderManual();
-    const slots = display.text.querySelectorAll("button.slot");
-    const focus = slots[Math.min(index, slots.length - 1)] || controls.reset;
-    focus.focus({preventScroll: true});
+    const finish = () => {
+      manualTimer = null;
+      renderManual();
+      const slots = display.text.querySelectorAll("button.slot");
+      const focus = slots[Math.min(index, slots.length - 1)] || controls.reset;
+      focus.focus({preventScroll: true});
+    };
+    if (choices.length) {
+      button.replaceWith(makeReel(choices, 420));
+      manualTimer = setTimeout(finish, 530);
+    } else finish();
   });
   return button;
+}
+
+function treeKind(node) {
+  return {binding: "Saved value", reuse: "Reused value", rule: "Rule"}[node.visual];
+}
+
+function navigateTree(node) {
+  if (node === treeNode) return;
+  treeHistory.push(treeNode);
+  treeNode = node;
+  renderTree();
+  element("tree-current").focus();
+}
+
+function treeCard(node, title, description, label) {
+  const row = document.createElement("li");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `tree-card ${node.visual}`;
+  button.setAttribute("aria-label", label);
+  const name = document.createElement("strong");
+  name.textContent = title;
+  const detail = document.createElement("small");
+  detail.textContent = description;
+  button.append(name, detail);
+  button.addEventListener("click", () => navigateTree(node));
+  row.append(button);
+  return row;
+}
+
+function compactTreeValue(node, limit = 110) {
+  const value = readable(node.output).replace(/\s+/g, " ").trim();
+  return value.length > limit ? `${value.slice(0, limit).trimEnd()}…` : value || "Paragraph break";
+}
+
+function searchTree() {
+  const query = element("tree-search").value.trim().toLowerCase();
+  const matches = [];
+  if (query) {
+    for (const node of model.nodes) {
+      const name = node.name.toLowerCase();
+      const value = readable(node.output).trim().toLowerCase();
+      const rank = name === query ? 0 : value === query ? 1 : name.includes(query) ? 2 : 3;
+      if (rank < 3 || value.includes(query)) matches.push({node, rank});
+    }
+    matches.sort((a, b) => a.rank - b.rank);
+  }
+  const list = element("tree-results");
+  const status = element("tree-search-status");
+  list.hidden = matches.length === 0;
+  status.hidden = !query;
+  status.textContent = matches.length ? `${matches.length} ${matches.length === 1 ? "match" : "matches"}` : "No rules or values match.";
+  list.replaceChildren(...matches.map(({node}) => treeCard(node, node.name,
+    `${treeKind(node)} · ${node.parent?.name || "entry"} · ${compactTreeValue(node)}`,
+    `Go to ${node.name} · ${treeKind(node)}`)));
+}
+
+function treeBreadcrumb(node) {
+  const nav = document.createElement("button");
+  nav.type = "button";
+  nav.textContent = node.name;
+  nav.addEventListener("click", () => navigateTree(node));
+  return nav;
+}
+
+function renderTree() {
+  const node = treeNode;
+  const path = [];
+  for (let parent = node.parent; parent; parent = parent.parent) path.unshift(parent);
+  const current = document.createElement("span");
+  current.textContent = node.name;
+  current.setAttribute("aria-current", "location");
+  element("tree-path").replaceChildren(...path.flatMap(parent => {
+    const divider = document.createElement("span");
+    divider.textContent = "›";
+    divider.setAttribute("aria-hidden", "true");
+    return [treeBreadcrumb(parent), divider];
+  }), current);
+  element("tree-format").textContent = grammar.formats[draft.format] || draft.format;
+  element("tree-kind").textContent = treeKind(node);
+  element("tree-rule").textContent = `#${node.name}#`;
+  element("tree-preview").textContent = compactTreeValue(node, 240);
+  element("tree-draft").textContent = draft.text;
+  element("tree-back").disabled = treeHistory.length === 0;
+  element("tree-branches").replaceChildren(...node.children.map(child => treeCard(child, child.name,
+    `${treeKind(child)} · ${compactTreeValue(child)}`, `Open ${child.name}`)));
+
+  const related = element("tree-related");
+  const uses = node.kind === "binding" ? model.nodes.filter(item => item.reuse === node) : [];
+  related.hidden = !(node.reuse || uses.length);
+  related.replaceChildren();
+  if (node.reuse) {
+    const saved = document.createElement("button");
+    saved.type = "button";
+    saved.className = "callout";
+    saved.textContent = "Go to saved value";
+    saved.addEventListener("click", () => navigateTree(node.reuse));
+    related.append(saved);
+  }
+  if (uses.length) {
+    const heading = document.createElement("h3");
+    heading.textContent = "Where this value is reused";
+    const list = document.createElement("ul");
+    list.setAttribute("aria-label", "Reuses of this value");
+    list.append(...uses.map(item => treeCard(item, item.parent.name, compactTreeValue(item),
+      `Go to ${item.name} in ${item.parent.name}`)));
+    related.append(heading, list);
+  }
+  updateInspector({kind: node.reuse ? "reuse" : node.kind === "binding" ? "store" : "rule", item: node}, true);
+  updateLocation();
 }
 
 function renderManual() {
@@ -342,7 +528,7 @@ function updateTrace(event) {
   display.readout.textContent = `${frame} / ${model.last} steps`;
 }
 
-function updateInspector(event) {
+function updateInspector(event, showExpanded = false) {
   const item = event.item;
   display.rule.textContent = item ? `#${item.name}#` : "Grammar choice";
   display.patternLabel.textContent = event.kind === "finished" ? "Entry rule" : "Selected template";
@@ -360,7 +546,7 @@ function updateInspector(event) {
   else if (event.kind === "finished") display.output.textContent = draft.text;
   else if (event.kind === "binding") {
     display.output.textContent = `The nested rules will choose a value for ${item.name}.`;
-  } else if (event.kind === "rule" && item.end > frame) {
+  } else if (event.kind === "rule" && item.end > frame && !showExpanded) {
     display.output.textContent = frontier(item, frame).map(piece => piece.text).join("");
   } else {
     display.output.textContent = readable(item.output);
@@ -392,11 +578,13 @@ function updateControls() {
 }
 
 function render(step) {
+  const before = frame;
   frame = Math.max(0, Math.min(step, model.last));
   const event = model.events[frame];
   updateDraft(event);
   updateTrace(event);
   updateInspector(event);
+  updateReel(event, frame > before);
   controls.scrub.value = frame;
   controls.scrub.setAttribute("aria-valuetext", `Step ${frame} of ${model.last}`);
   updateControls();
@@ -411,17 +599,32 @@ function stop() {
 function showMode(next) {
   mode = next;
   stop();
+  cancelManualReel();
   const interactive = mode === "madlib";
-  controls.animateMode.setAttribute("aria-pressed", !interactive);
+  const tree = mode === "tree";
+  controls.animateMode.setAttribute("aria-pressed", mode === "animate");
   controls.madlibMode.setAttribute("aria-pressed", interactive);
+  controls.treeMode.setAttribute("aria-pressed", tree);
   display.replay.dataset.mode = mode;
-  display.transport.hidden = interactive;
+  display.replayGrid.hidden = tree;
+  element("tree-explorer").hidden = !tree;
+  display.transport.hidden = mode !== "animate";
   display.manualTools.hidden = !interactive;
+  display.choiceReel.hidden = true;
   if (!model) return;
+  if (tree) {
+    renderTree();
+    return;
+  }
   if (interactive) renderManual();
   else render(frame);
+  updateLocation();
+}
+
+function updateLocation() {
   const query = new URLSearchParams({seed: draft.seed, format: draft.requested});
-  if (interactive) query.set("mode", mode);
+  if (mode !== "animate") query.set("mode", mode);
+  if (mode === "tree" && treeNode !== model.top) query.set("node", treeNode.start);
   history.replaceState(null, "", `?${query}`);
 }
 
@@ -450,8 +653,9 @@ async function getJSON(path) {
   return data;
 }
 
-async function loadDraft(seed, format) {
+async function loadDraft(seed, format, requestedNode) {
   stop();
+  cancelManualReel();
   busy = true;
   updateControls();
   if (mode === "madlib" && model) renderManual();
@@ -462,6 +666,10 @@ async function loadDraft(seed, format) {
     const query = new URLSearchParams({seed, format, fit: "0"});
     draft = await getJSON(`/api/draft?${query}`);
     model = replayModel(draft.tree);
+    treeNode = model.nodes.find(node => node.start === Number(requestedNode)) || model.top;
+    treeHistory = [];
+    element("tree-search").value = "";
+    searchTree();
     builtTree = [];
     display.trace.replaceChildren(createTrace([model.top]));
     display.trace.scrollTop = 0;
@@ -500,18 +708,38 @@ controls.finish.addEventListener("click", () => jump(model.last));
 controls.scrub.addEventListener("input", event => jump(Number(event.target.value)));
 controls.animateMode.addEventListener("click", () => showMode("animate"));
 controls.madlibMode.addEventListener("click", () => showMode("madlib"));
-controls.subrules.addEventListener("change", () => renderManual());
+controls.treeMode.addEventListener("click", () => showMode("tree"));
+element("tree-search").addEventListener("input", searchTree);
+element("tree-back").addEventListener("click", () => {
+  treeNode = treeHistory.pop();
+  renderTree();
+  element("tree-current").focus();
+});
+controls.subrules.addEventListener("change", () => {
+  cancelManualReel();
+  renderManual();
+});
 controls.reset.addEventListener("click", () => {
+  cancelManualReel();
   resetManual();
   renderManual();
 });
 controls.fillRemaining.addEventListener("click", () => {
+  cancelManualReel();
   fillSlot(model.top);
   manual.last = {node: model.top, open: false};
   renderManual();
   controls.reset.focus({preventScroll: true});
 });
-reducedMotion.addEventListener("change", event => { if (event.matches) stop(); });
+reducedMotion.addEventListener("change", event => {
+  if (!event.matches) return;
+  stop();
+  display.choiceReel.hidden = true;
+  if (manualTimer) {
+    cancelManualReel();
+    renderManual();
+  }
+});
 
 async function start() {
   try {
@@ -524,7 +752,7 @@ async function start() {
     const requestSeed = parameters.get("seed");
     const seed = requestSeed !== null && /^\d+$/.test(requestSeed) && Number(requestSeed) <= MAX_SEED ?
       Number(requestSeed) : DEFAULT_SEED;
-    await loadDraft(seed, format);
+    await loadDraft(seed, format, parameters.get("node"));
   } catch (error) {
     display.alert.textContent = error.message;
   }

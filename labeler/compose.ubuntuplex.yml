@@ -18,6 +18,12 @@ services:
       - traefik.http.routers.starfleet-labeler-health.priority=1000
       - traefik.http.routers.starfleet-labeler-health.service=starfleet-labeler
       - traefik.http.services.starfleet-labeler.loadbalancer.server.port=3000
+      - homepage.group=Public Sites
+      - homepage.name=Starfleet Jobs Labeler
+      - homepage.icon=mdi-tag-outline
+      - homepage.href=https://bsky.app/profile/labeler.verylittlegravitas.com
+      - homepage.description=Opt-in Starfleet jobs and postings
+      - homepage.instance=my-docker
 
 networks:
   traefik_default:

@@ -16,7 +16,14 @@ The new handle `@labeler.verylittlegravitas.com` passed both forward and reverse
 
 Gandi's three authoritative nameservers and Cloudflare returned all three records on December 3, 2026. Bluesky's entryway returned the expected DID for the custom handle. In the Bluesky account, use Settings → Account → Handle → I have my own domain, enter `labeler.verylittlegravitas.com`, and choose **Verify DNS Record**. [Bluesky's domain-handle guide](https://bsky.social/about/blog/4-28-2023-domain-handle-tutorial)
 
-## Private service
+## Deploy the service
+
+From the permanent fleet checkout, run `make -C labeler deploy`. Compose uses
+the `starfleet-labeler` project and its `label-data` volume. The Makefile reads
+`compose.env` from `LABELER_STATE` (default `$HOME/.local/share/starfleet-labeler`).
+Reuse the existing volume and signing key when rebuilding the container so
+subscribers can continue from their cursors. Use `CLAIMS_PILOT=1` during a claims
+trial to mount the owner-only assignment socket for the pilot worker.
 
 The Compose file in `labeler/` stages the atcute service with a 256 MiB memory cap and no host port. It reads the DID and file locations from the local environment. Its SQLite database persists in the `label-data` volume. The generated policies and signing key are mounted read-only. The public listener serves label queries and WebSocket subscriptions. The opt-in assignment writer accepts `PUT /assignment` over a mode-600 Unix socket only. Its JSON body is `{"did":"<subject DID>","value":"<label identifier>"}`. Set `value` to `null` to remove the assignment. The service validates values against the policy and commits both events of a rank switch together. A repeated assignment is idempotent.
 

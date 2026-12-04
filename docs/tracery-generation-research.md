@@ -4,7 +4,7 @@ Starfleet Jobs and Star Trek: Grand Designs can share a local JSON5 loader and a
 
 ## What each grammar owns
 
-- **Starfleet Jobs** expands `#origin#` to a vacancy ad. Internal newlines separate paragraphs inside a single post. JSON5 support preserves the grammar's comments. [Entry rule and JSON5](../grammars/starfleetjobs.json#L1-L19) · [Paragraph rule and postings](../grammars/starfleetjobs.json#L537-L550)
+- **Starfleet Jobs** expands `#origin#` to a vacancy ad. Internal newlines separate paragraphs inside a single post. JSON5 support preserves the grammar's comments. [Entry rule and JSON5](../grammars/starfleetjobs.json#L1-L6) · [Paragraph rule and postings](../grammars/starfleet-jobs/postings.json#L2-L10)
 - **Star Trek: Grand Designs** expands `#origin#` once per episode. Tracery assignments bind names, locations and other details across the episode. The `break` and `break_trunc` rules mark the intended reply boundaries and include the continuation copy. Split the finished episode on its newlines to preserve those choices. [Episode variables and descriptions](../grammars/startrek-gd/startrek-granddesigns.json#L1-L60) · [Break rules](../grammars/startrek-gd/startrek-granddesigns.json#L574-L580)
 - The merge on `main` loads the primary grammar first, then updates it with each corpus in configuration order. The Grand Designs `number` and `rural_or_urban` definitions demonstrate why overwriting earlier definitions matters. [Existing merge](https://github.com/danhon/bot-bot-bot/blob/144ad9e/bot.py#L237-L258) · [Episode grammar](../grammars/startrek-gd/startrek-granddesigns.json) · [Numbers corpus](../grammars/startrek-gd/corpora_numbers.json#L58) · [Places corpus](../grammars/startrek-gd/corpora_startrek_places.json#L26)
 

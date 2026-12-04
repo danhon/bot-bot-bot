@@ -26,6 +26,9 @@ font’s [SIL Open Font License](public/antonio-OFL.txt).
 
 The public recommender lives at [Starfleet Jobs](https://bots.experiments.verylittlegravitas.com/starfleetjobs/).
 Both forms of the path are routed, with `/starfleetjobs` redirecting to `/starfleetjobs/`.
+A private Compose service renders shared vacancy pages and their PNG previews
+from the same catalog used by the browser. Only the catalog code appears in
+the URL. The static Python preview continues to use browser-only fragment links.
 
 Run `make deploy` from `recommender/` in the fleet checkout. The fleet gate
 checks the approval and probes `/healthz` on the public host after the rollout.

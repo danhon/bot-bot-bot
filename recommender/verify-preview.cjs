@@ -252,7 +252,13 @@ async function check(browser, mobile) {
   const shareUrl = new URL(draft.split("\n\n").at(-1));
   assert.equal(shareUrl.origin, app);
   assert.equal(shareUrl.search, "");
-  assert.match(shareUrl.hash, /^#job\.v1\./);
+  const serverShare = new URL(preview).pathname.startsWith("/starfleetjobs/");
+  if (serverShare) {
+    assert.match(shareUrl.pathname, /^\/starfleetjobs\/v\/job\.v1\./);
+    assert.equal(shareUrl.hash, "");
+  } else {
+    assert.match(shareUrl.hash, /^#job\.v1\./);
+  }
   assert.ok([first[0], rank, specialty, posting].every(value => draft.includes(value)));
   assert.ok(Array.from(new Intl.Segmenter("en", { granularity: "grapheme" }).segment(draft)).length <= 300);
   assert.ok(!draft.includes(handle) && !draft.includes(did));
@@ -324,12 +330,35 @@ async function check(browser, mobile) {
   assert.equal(await titles.first().innerText(), first[0]);
   assert.deepEqual(await jobs.first().locator("dd").allTextContents(), [rank, specialty, posting]);
   assert.equal(await jobs.first().locator(".vacancy-copy").innerText(), text);
-  assert.equal(await field.inputValue(), "");
   assert.equal(blueskyCalls.length, callsBeforeShare);
 
-  shareUrl.hash = "job.v1.unknown.1.1.1.1.1";
-  await page.goto(shareUrl.href);
-  await page.getByText("This vacancy link is invalid", { exact: false }).waitFor();
+  if (serverShare) {
+    const meta = property => page.locator('meta[property="' + property + '"]').getAttribute("content");
+    assert.equal(await meta("og:title"), first[0] + " · Starfleet Jobs");
+    assert.equal(await meta("og:description"), [rank, specialty, posting].join(" · "));
+    assert.equal(await meta("og:url"), shareUrl.href);
+    const imageUrl = await meta("og:image");
+    assert.equal(imageUrl, shareUrl.href + "/card.png");
+    const imageResponse = await page.request.get(imageUrl);
+    assert.equal(imageResponse.status(), 200);
+    assert.equal(imageResponse.headers()["content-type"], "image/png");
+    const png = await imageResponse.body();
+    assert.equal(png.readUInt32BE(16), 1200);
+    assert.equal(png.readUInt32BE(20), 630);
+
+    const code = shareUrl.pathname.split("/").at(-1);
+    const legacy = new URL("/starfleetjobs/#" + code, app);
+    await page.goto(legacy.href);
+    assert.equal(await jobs.first().locator(".vacancy-copy").innerText(), text);
+    assert.equal(await field.inputValue(), "");
+    const invalid = await page.goto(new URL("/starfleetjobs/v/job.v1.unknown.1.1.1.1.1", app).href);
+    assert.equal(invalid.status(), 404);
+  } else {
+    assert.equal(await field.inputValue(), "");
+    shareUrl.hash = "job.v1.unknown.1.1.1.1.1";
+    await page.goto(shareUrl.href);
+    await page.getByText("This vacancy link is invalid", { exact: false }).waitFor();
+  }
   assert.equal(await jobs.count(), 0);
   assert.equal(blueskyCalls.length, callsBeforeShare);
 

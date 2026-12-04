@@ -1,6 +1,6 @@
 services:
   app:
-    networks: [traefik_default]
+    networks: [default, traefik_default]
     logging:
       driver: journald
       options:
@@ -26,6 +26,13 @@ services:
       - homepage.href=https://bots.experiments.verylittlegravitas.com/starfleetjobs/
       - homepage.description=Browser experiments for the bots
       - homepage.instance=my-docker
+
+  share:
+    logging:
+      driver: journald
+      options:
+        tag: "{{.Name}}"
+        labels: com.docker.compose.project
 
 networks:
   traefik_default:

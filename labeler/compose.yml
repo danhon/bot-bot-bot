@@ -1,0 +1,41 @@
+name: starfleet-labeler
+
+services:
+  labeler:
+    build:
+      context: .
+      args:
+        GIT_SHA: ${GIT_SHA:-dev}
+    environment:
+      LABELER_DID: ${LABELER_DID:?Set the labeler account DID}
+      LABELER_KEY_FILE: /run/secrets/label-signing-key
+      LABELER_POLICIES: /app/label-policies.json
+      LABELER_DB: /data/labels.db
+      LABELER_WRITE_SOCKET: /tmp/starfleet-labeler/write.sock
+      HOST: 0.0.0.0
+      PORT: 3000
+    secrets: [label-signing-key]
+    volumes:
+      - label-data:/data
+      - ${LABELER_POLICY_SOURCE:?Set the generated label policy file}:/app/label-policies.json:ro
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    mem_reservation: 96m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: journald
+      options:
+        tag: starfleet-labeler
+        labels: com.docker.compose.project
+
+secrets:
+  label-signing-key:
+    file: ${LABELER_KEY_SOURCE:?Set the private key file}
+
+volumes:
+  label-data:

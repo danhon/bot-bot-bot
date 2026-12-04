@@ -89,3 +89,9 @@ uv run --locked --env-file .env python interaction_report.py \
 ```
 
 Use `--preview-html` in place of `--preview` to print the HTML body.
+
+## Pilot replies and job claims
+
+The [Starfleet Jobs pilot guide](docs/starfleet-claims-pilot.md) covers the
+allowlisted mention listener, private label writer, offline dry run and live
+activation prerequisites.

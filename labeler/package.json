@@ -1,0 +1,13 @@
+{
+  "name": "starfleet-role-labeler",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": { "start": "node server.mjs" },
+  "dependencies": {
+    "@atcute/cbor": "2.3.8",
+    "@atcute/crypto": "2.4.4",
+    "@atcute/labeler": "1.0.2",
+    "ws": "8.23.1"
+  }
+}

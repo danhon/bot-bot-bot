@@ -1,0 +1,24 @@
+services:
+  labeler:
+    restart: unless-stopped
+    networks: [traefik_default]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik_default
+      - >-
+        traefik.http.routers.starfleet-labeler.rule=Host(`labeler.bsky.verylittlegravitas.com`)
+        && (Path(`/xrpc/com.atproto.label.queryLabels`) || Path(`/xrpc/com.atproto.label.subscribeLabels`))
+      - traefik.http.routers.starfleet-labeler.entrypoints=websecure
+      - traefik.http.routers.starfleet-labeler.tls.certresolver=le
+      - traefik.http.routers.starfleet-labeler.middlewares=public-guard@file
+      - traefik.http.routers.starfleet-labeler.service=starfleet-labeler
+      - traefik.http.routers.starfleet-labeler-health.rule=Host(`labeler.bsky.verylittlegravitas.com`) && Path(`/healthz`)
+      - traefik.http.routers.starfleet-labeler-health.entrypoints=websecure
+      - traefik.http.routers.starfleet-labeler-health.tls.certresolver=le
+      - traefik.http.routers.starfleet-labeler-health.priority=1000
+      - traefik.http.routers.starfleet-labeler-health.service=starfleet-labeler
+      - traefik.http.services.starfleet-labeler.loadbalancer.server.port=3000
+
+networks:
+  traefik_default:
+    external: true

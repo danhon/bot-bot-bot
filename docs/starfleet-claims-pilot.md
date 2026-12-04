@@ -79,6 +79,11 @@ At 5:10 p.m. Pacific, an ordinary mention produced one hashtag-free
 vacancy reply about 1.4 seconds after its Jetstream event. The signed
 label history and subscriber profile still showed no active job.
 
+At 5:22 p.m. Pacific, Bluesky AppView returned the existing 47 jobs and
+all 47 approved duty stations. The Posting-aware worker took over for
+the same tester through the original 5:49 p.m. cutoff. The listener
+continued from its existing Jetstream cursor.
+
 ## Offline verification
 
 Run the tests with an isolated checkout and synthetic records.
@@ -96,15 +101,15 @@ and replies and uses a temporary inbox.
 ```sh
 uv run --locked python starfleet_claims.py \
   --bot-did "$bot_did" --allow-did "$tester_did" \
-  dry-run --policy "$job_policy" fixture.json
+  dry-run --policy "$label_policy" fixture.json
 ```
 
 ## Before live activation
 
-Use the policy file supplied to the running labeler so both processes agree on
-the published job codes. The default assignment socket lives in the container's
-private tmpfs. The host worker needs a bind-mounted private runtime directory
-with matching owner UIDs or a colocated worker that shares the socket. Keep the
+Use the running labeler's policy file so both processes agree on the published
+Job and Posting codes. The default assignment socket lives in the container's
+private tmpfs. Run the worker with a bind-mounted private runtime directory
+and matching owner UIDs, or run it in the container that owns the socket. Keep the
 socket mode at `0600`. The signer and bot password remain in their existing
 separate services. A host bind mount should use a dedicated owner-only
 directory. If the labeler exits uncleanly, check that no process is listening
@@ -129,12 +134,15 @@ uv run --locked python starfleet_claims.py \
 
 uv run --locked python starfleet_claims.py \
   --bot-did "$bot_did" --allow-did "$tester_did" --inbox "$pilot_inbox" \
-  work --follow --socket "$assignment_socket" --policy "$job_policy" \
+  work --follow --socket "$assignment_socket" --policy "$label_policy" \
   --session-dir "$publisher_state"
 ```
 
-The tester should claim, switch and remove a job, then try an ordinary mention.
-Check the signed label in Bluesky Web and mobile with a subscribed test viewer.
+The tester should claim a job and set a Posting in separate mentions. Check that
+both labels appear for a subscribed viewer in Bluesky Web and mobile. Switch the
+job and verify the Posting stays visible. Clear the Posting and verify the new
+job stays visible. Complete the test by removing the job and making an ordinary
+mention.
 Stop and restart the listener and worker between test requests and check that
 each request produces one reply. Review any `unknown` rows and their threads
 before widening the allowlist. If a disconnect exceeds Jetstream's bounded

@@ -105,3 +105,8 @@ grammar and gives you seeded drafts, an expansion tree, highlighted source and
 lint findings, and a per-format length report. It uses no account credentials.
 Accept and Reject save decisions in the current browser, where they can be
 reopened or exported.
+
+The **Headline animation** view plays back a vacancy as Tracery fills its
+template, resolves bindings, and narrows each branch to the chosen wording.
+The [grammar optimization report](docs/starfleet-grammar-optimization.md)
+covers the headline formats, the include layout, and options for long notices.

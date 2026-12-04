@@ -269,6 +269,9 @@ def handler_for(workbench, report):
         "/": ("text/html; charset=utf-8", (ASSETS / "index.html").read_bytes()),
         "/workbench.css": ("text/css; charset=utf-8", (ASSETS / "workbench.css").read_bytes()),
         "/workbench.js": ("text/javascript; charset=utf-8", (ASSETS / "workbench.js").read_bytes()),
+        "/headline/": ("text/html; charset=utf-8", (ASSETS / "headline.html").read_bytes()),
+        "/headline.css": ("text/css; charset=utf-8", (ASSETS / "headline.css").read_bytes()),
+        "/headline.js": ("text/javascript; charset=utf-8", (ASSETS / "headline.js").read_bytes()),
     }
     document = {"revision": workbench.revision, "formats": FORMATS, "source": workbench.source,
                 "lint": workbench.lint(), "report": report}

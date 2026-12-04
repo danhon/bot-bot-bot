@@ -37,6 +37,7 @@ function announce(message = "") {
 
 function updateUrl() {
   const params = new URLSearchParams({view: active});
+  if (active === "source") params.set("rule", sourceName);
   if (current) {
     params.set("seed", current.seed);
     params.set("format", current.requested);
@@ -221,6 +222,7 @@ function sourceFor(name, selectedTemplate) {
   code.replaceChildren(...lines);
   const chosen = code.querySelector(".matched");
   code.scrollTop = chosen ? chosen.offsetTop - code.offsetTop - code.clientHeight / 3 : 0;
+  if (active === "source") updateUrl();
 }
 
 function ruleList(filter = "") {
@@ -389,8 +391,10 @@ async function boot() {
     format.append(new Option("All formats · scheduled mix", "auto"));
     for (const [key, label] of Object.entries(grammar.formats)) format.append(new Option(label, key));
     byId("rule-count").textContent = `${Object.keys(grammar.source).length} rules`;
+    const requestedRule = start.get("rule");
+    if (Object.hasOwn(grammar.source, requestedRule)) sourceName = requestedRule;
     ruleList();
-    sourceFor("origin");
+    sourceFor(sourceName);
     renderReport();
     renderLint();
     bindControls();

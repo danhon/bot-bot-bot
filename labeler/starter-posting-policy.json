@@ -1,0 +1,664 @@
+{
+  "labelValues": [
+    "sf-posting-uss-adelphi-ncc-two-six-eight-four-nine",
+    "sf-posting-uss-bellerophon-ncc-seven-four-seven-zero-five",
+    "sf-posting-uss-bozeman-ncc-one-nine-four-one",
+    "sf-posting-uss-dauntless-ncc-eight-zero-eight-one-six",
+    "sf-posting-uss-defiant-nx-seven-four-two-zero-five",
+    "sf-posting-uss-enterprise-ncc-one-seven-zero-one-d",
+    "sf-posting-uss-enterprise-ncc-one-seven-zero-one-e",
+    "sf-posting-uss-equinox-ncc-seven-two-three-eight-one",
+    "sf-posting-uss-excelsior-nx-two-zero-zero-zero-ncc-two-zero-zero-zero",
+    "sf-posting-uss-goddard-ncc-five-nine-six-two-one",
+    "sf-posting-uss-grissom-ncc-six-three-eight",
+    "sf-posting-uss-hiroshima",
+    "sf-posting-uss-hood-ncc-four-two-two-nine-six",
+    "sf-posting-uss-intrepid-ncc-seven-four-six-zero-zero",
+    "sf-posting-uss-nathan-hale-ncc-eight-six-five-zero-one",
+    "sf-posting-uss-odyssey-ncc-seven-one-eight-three-two",
+    "sf-posting-uss-okinawa-ncc-one-three-nine-five-eight",
+    "sf-posting-uss-pachacuti-ncc-seven-four-one-eight-one",
+    "sf-posting-uss-pasteur-ncc-five-eight-nine-two-five",
+    "sf-posting-uss-pegasus-ncc-five-three-eight-four-seven",
+    "sf-posting-uss-prometheus-nx-five-nine-six-five-zero",
+    "sf-posting-uss-reliant-ncc-one-eight-six-four",
+    "sf-posting-uss-stargazer-ncc-two-eight-nine-three",
+    "sf-posting-uss-sutherland-ncc-seven-two-zero-one-five",
+    "sf-posting-uss-titan-ncc-eight-zero-one-zero-two",
+    "sf-posting-uss-tsiolkovsky-ncc-five-three-nine-one-one",
+    "sf-posting-uss-voyager-ncc-seven-four-six-five-six",
+    "sf-posting-uss-wellington-ncc-three-three-eight-two-one",
+    "sf-posting-four-zero-eridani-a-starfleet-construction-yards",
+    "sf-posting-antares-ship-yards",
+    "sf-posting-baikonur-cosmodrome",
+    "sf-posting-beta-antares-ship-yards",
+    "sf-posting-copernicus-ship-yards",
+    "sf-posting-deep-space-five",
+    "sf-posting-earth-station-mckinley",
+    "sf-posting-iadara-colony",
+    "sf-posting-luna-shipyards",
+    "sf-posting-marin-county-starfleet-yards",
+    "sf-posting-oakland-shipyard",
+    "sf-posting-proxima-maintenance-yards",
+    "sf-posting-riverside-shipyard",
+    "sf-posting-san-francisco-fleet-yards",
+    "sf-posting-starbase-two-three-four",
+    "sf-posting-starbase-four-seven",
+    "sf-posting-tranquility-base",
+    "sf-posting-university-of-copernicus",
+    "sf-posting-utopia-planitia-fleet-yards"
+  ],
+  "labelValueDefinitions": [
+    {
+      "identifier": "sf-posting-uss-adelphi-ncc-two-six-eight-four-nine",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Adelphi NCC-26849",
+          "description": "Opt-in fictional Starfleet duty station at USS Adelphi NCC-26849."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-bellerophon-ncc-seven-four-seven-zero-five",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Bellerophon NCC-74705",
+          "description": "Opt-in fictional Starfleet duty station at USS Bellerophon NCC-74705."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-bozeman-ncc-one-nine-four-one",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Bozeman NCC-1941",
+          "description": "Opt-in fictional Starfleet duty station at USS Bozeman NCC-1941."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-dauntless-ncc-eight-zero-eight-one-six",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Dauntless NCC-80816",
+          "description": "Opt-in fictional Starfleet duty station at USS Dauntless NCC-80816."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-defiant-nx-seven-four-two-zero-five",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Defiant NX-74205",
+          "description": "Opt-in fictional Starfleet duty station at USS Defiant NX-74205."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-enterprise-ncc-one-seven-zero-one-d",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Enterprise NCC-1701-D",
+          "description": "Opt-in fictional Starfleet duty station at USS Enterprise NCC-1701-D."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-enterprise-ncc-one-seven-zero-one-e",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Enterprise NCC-1701-E",
+          "description": "Opt-in fictional Starfleet duty station at USS Enterprise NCC-1701-E."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-equinox-ncc-seven-two-three-eight-one",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Equinox NCC-72381",
+          "description": "Opt-in fictional Starfleet duty station at USS Equinox NCC-72381."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-excelsior-nx-two-zero-zero-zero-ncc-two-zero-zero-zero",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Excelsior NX-2000/NCC-2000",
+          "description": "Opt-in fictional Starfleet duty station at USS Excelsior NX-2000/NCC-2000."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-goddard-ncc-five-nine-six-two-one",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Goddard NCC-59621",
+          "description": "Opt-in fictional Starfleet duty station at USS Goddard NCC-59621."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-grissom-ncc-six-three-eight",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Grissom NCC-638",
+          "description": "Opt-in fictional Starfleet duty station at USS Grissom NCC-638."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-hiroshima",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Hiroshima",
+          "description": "Opt-in fictional Starfleet duty station at USS Hiroshima."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-hood-ncc-four-two-two-nine-six",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Hood NCC-42296",
+          "description": "Opt-in fictional Starfleet duty station at USS Hood NCC-42296."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-intrepid-ncc-seven-four-six-zero-zero",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Intrepid NCC-74600",
+          "description": "Opt-in fictional Starfleet duty station at USS Intrepid NCC-74600."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-nathan-hale-ncc-eight-six-five-zero-one",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Nathan Hale NCC-86501",
+          "description": "Opt-in fictional Starfleet duty station at USS Nathan Hale NCC-86501."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-odyssey-ncc-seven-one-eight-three-two",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Odyssey NCC-71832",
+          "description": "Opt-in fictional Starfleet duty station at USS Odyssey NCC-71832."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-okinawa-ncc-one-three-nine-five-eight",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Okinawa NCC-13958",
+          "description": "Opt-in fictional Starfleet duty station at USS Okinawa NCC-13958."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-pachacuti-ncc-seven-four-one-eight-one",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Pachacuti NCC-74181",
+          "description": "Opt-in fictional Starfleet duty station at USS Pachacuti NCC-74181."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-pasteur-ncc-five-eight-nine-two-five",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Pasteur NCC-58925",
+          "description": "Opt-in fictional Starfleet duty station at USS Pasteur NCC-58925."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-pegasus-ncc-five-three-eight-four-seven",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Pegasus NCC-53847",
+          "description": "Opt-in fictional Starfleet duty station at USS Pegasus NCC-53847."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-prometheus-nx-five-nine-six-five-zero",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Prometheus NX-59650",
+          "description": "Opt-in fictional Starfleet duty station at USS Prometheus NX-59650."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-reliant-ncc-one-eight-six-four",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Reliant NCC-1864",
+          "description": "Opt-in fictional Starfleet duty station at USS Reliant NCC-1864."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-stargazer-ncc-two-eight-nine-three",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Stargazer NCC-2893",
+          "description": "Opt-in fictional Starfleet duty station at USS Stargazer NCC-2893."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-sutherland-ncc-seven-two-zero-one-five",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Sutherland NCC-72015",
+          "description": "Opt-in fictional Starfleet duty station at USS Sutherland NCC-72015."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-titan-ncc-eight-zero-one-zero-two",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Titan NCC-80102",
+          "description": "Opt-in fictional Starfleet duty station at USS Titan NCC-80102."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-tsiolkovsky-ncc-five-three-nine-one-one",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Tsiolkovsky NCC-53911",
+          "description": "Opt-in fictional Starfleet duty station at USS Tsiolkovsky NCC-53911."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-voyager-ncc-seven-four-six-five-six",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Voyager NCC-74656",
+          "description": "Opt-in fictional Starfleet duty station at USS Voyager NCC-74656."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-uss-wellington-ncc-three-three-eight-two-one",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · USS Wellington NCC-33821",
+          "description": "Opt-in fictional Starfleet duty station at USS Wellington NCC-33821."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-four-zero-eridani-a-starfleet-construction-yards",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · 40 Eridani A Starfleet Construction Yards",
+          "description": "Opt-in fictional Starfleet duty station at 40 Eridani A Starfleet Construction Yards."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-antares-ship-yards",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · Antares Ship Yards",
+          "description": "Opt-in fictional Starfleet duty station at Antares Ship Yards."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-baikonur-cosmodrome",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · Baikonur Cosmodrome",
+          "description": "Opt-in fictional Starfleet duty station at Baikonur Cosmodrome."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-beta-antares-ship-yards",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · Beta Antares Ship Yards",
+          "description": "Opt-in fictional Starfleet duty station at Beta Antares Ship Yards."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-copernicus-ship-yards",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · Copernicus Ship Yards",
+          "description": "Opt-in fictional Starfleet duty station at Copernicus Ship Yards."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-deep-space-five",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · Deep Space 5",
+          "description": "Opt-in fictional Starfleet duty station at Deep Space 5."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-earth-station-mckinley",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · Earth Station McKinley",
+          "description": "Opt-in fictional Starfleet duty station at Earth Station McKinley."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-iadara-colony",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · Iadara colony",
+          "description": "Opt-in fictional Starfleet duty station at Iadara colony."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-luna-shipyards",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · Luna Shipyards",
+          "description": "Opt-in fictional Starfleet duty station at Luna Shipyards."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-marin-county-starfleet-yards",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · Marin County Starfleet Yards",
+          "description": "Opt-in fictional Starfleet duty station at Marin County Starfleet Yards."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-oakland-shipyard",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · Oakland Shipyard",
+          "description": "Opt-in fictional Starfleet duty station at Oakland Shipyard."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-proxima-maintenance-yards",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · Proxima Maintenance Yards",
+          "description": "Opt-in fictional Starfleet duty station at Proxima Maintenance Yards."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-riverside-shipyard",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · Riverside Shipyard",
+          "description": "Opt-in fictional Starfleet duty station at Riverside Shipyard."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-san-francisco-fleet-yards",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · San Francisco Fleet Yards",
+          "description": "Opt-in fictional Starfleet duty station at San Francisco Fleet Yards."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-starbase-two-three-four",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · Starbase 234",
+          "description": "Opt-in fictional Starfleet duty station at Starbase 234."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-starbase-four-seven",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · Starbase 47",
+          "description": "Opt-in fictional Starfleet duty station at Starbase 47."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-tranquility-base",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · Tranquility Base",
+          "description": "Opt-in fictional Starfleet duty station at Tranquility Base."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-university-of-copernicus",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · University of Copernicus",
+          "description": "Opt-in fictional Starfleet duty station at University of Copernicus."
+        }
+      ]
+    },
+    {
+      "identifier": "sf-posting-utopia-planitia-fleet-yards",
+      "severity": "inform",
+      "blurs": "none",
+      "defaultSetting": "warn",
+      "locales": [
+        {
+          "lang": "en",
+          "name": "Posting · Utopia Planitia Fleet Yards",
+          "description": "Opt-in fictional Starfleet duty station at Utopia Planitia Fleet Yards."
+        }
+      ]
+    }
+  ]
+}

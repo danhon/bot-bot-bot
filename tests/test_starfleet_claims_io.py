@@ -69,12 +69,16 @@ class ClaimsTransportTests(unittest.TestCase):
                     with LabelerSocket(path) as assign:
                         assign(AUTHOR, "sf-ens-artifact-curator")
                         assign(AUTHOR, None)
+                        assign(AUTHOR, "sf-posting-tranquility-base", slot="posting")
+                        assign(AUTHOR, None, slot="posting")
                 finally:
                     server.shutdown()
                     worker.join(timeout=5)
         self.assertEqual(received, [
             ("/assignment", {"did": AUTHOR, "value": "sf-ens-artifact-curator"}),
             ("/assignment", {"did": AUTHOR, "value": None}),
+            ("/assignment/posting", {"did": AUTHOR, "value": "sf-posting-tranquility-base"}),
+            ("/assignment/posting", {"did": AUTHOR, "value": None}),
         ])
 
     def test_cli_dry_run_uses_only_a_local_fixture_and_deduplicates(self):
@@ -101,6 +105,34 @@ class ClaimsTransportTests(unittest.TestCase):
         self.assertEqual(len(actions), 2)
         self.assertIn("Artifact Curator", actions[1]["text"])
         self.assertNotIn("#", actions[1]["text"])
+
+
+    def test_cli_dry_run_uses_posting_codes_in_the_combined_policy(self):
+        from datetime import UTC, datetime
+        job = "sf-ens-artifact-curator"
+        posting = "sf-posting-tranquility-base"
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            frame = event(1, f"{HANDLE} posting {posting}", at=datetime.now(UTC))
+            fixture = root / "fixture.json"
+            fixture.write_text(json.dumps({
+                "events": [frame], "threads": {post_uri(AUTHOR, "post-1"): thread_for(frame)},
+            }))
+            policy = root / "policy.json"
+            definitions = [
+                {"identifier": job, "locales": [{"lang": "en", "name": "Artifact Curator"}]},
+                {"identifier": posting, "locales": [{"lang": "en", "name": "Posting · Tranquility Base"}]},
+            ]
+            policy.write_text(json.dumps({"labelValues": [job, posting], "labelValueDefinitions": definitions}))
+            result = subprocess.run([
+                sys.executable, "starfleet_claims.py", "--bot-did", BOT, "--allow-did", AUTHOR,
+                "dry-run", "--policy", str(policy), str(fixture),
+            ], capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        actions = [json.loads(line) for line in result.stdout.splitlines()]
+        self.assertEqual(actions[0], {"action": "assignment", "did": AUTHOR, "value": posting, "slot": "posting"})
+        self.assertEqual(len(actions), 2)
+        self.assertIn("Posting · Tranquility Base", actions[1]["text"])
 
 
 if __name__ == "__main__":

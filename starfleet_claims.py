@@ -18,7 +18,7 @@ from atproto_post import BlueskyClient, BlueskyError
 from bot import CONFIG, default_state_db, verify_account
 from utils.bluesky import AccountError, get_account
 from utils.claims import (
-    AssignmentRejected, Inbox, NOT_FOUND, POST, Pilot, jetstream_url, member, read_job_policy,
+    AssignmentRejected, Inbox, NOT_FOUND, POST, Pilot, jetstream_url, member, read_assignment_policy,
     suggestion, utc_time, valid_did,
 )
 from utils.session_store import use_session
@@ -70,9 +70,10 @@ class LabelerSocket:
     def __exit__(self, *exc):
         self.client.close()
 
-    def __call__(self, did: str, value: str | None):
+    def __call__(self, did: str, value: str | None, *, slot: str = "job"):
+        path = {"job": "/assignment", "posting": "/assignment/posting"}[slot]
         try:
-            response = self.client.put("/assignment", json={"did": did, "value": value})
+            response = self.client.put(path, json={"did": did, "value": value})
             if response.status_code == 400 and member(response.json(), "error") == "InvalidAssignment":
                 raise AssignmentRejected
             response.raise_for_status()
@@ -142,9 +143,10 @@ def connected_worker(args, inbox, allowed, account):
             def reply(parent, root, text):
                 return client.reply_to(parent, text, root=root).uri
 
+            jobs, postings = read_assignment_policy(args.policy)
             yield Pilot(
-                inbox, allowed, read_job_policy(args.policy), read=AppView(http, account.pds, access_token),
-                assign=assign, send=reply, vacancy=lambda: suggestion(args.config),
+                inbox, allowed, jobs, read=AppView(http, account.pds, access_token),
+                assign=assign, send=reply, vacancy=lambda: suggestion(args.config), postings=postings,
             )
 
 
@@ -178,7 +180,7 @@ def work(args, inbox, allowed):
 
 def dry_run(args, allowed):
     fixture = json.loads(args.fixture.read_text(encoding="utf-8"))
-    jobs = read_job_policy(args.policy)
+    jobs, postings = read_assignment_policy(args.policy)
     with TemporaryDirectory(prefix="starfleet-claims-") as temporary:
         with Inbox(Path(temporary) / "inbox.sqlite3", args.bot_did, "local-fixture") as inbox:
             for frame in fixture["events"]:
@@ -187,8 +189,11 @@ def dry_run(args, allowed):
             def read(uri, *, depth):
                 return fixture["threads"][uri]
 
-            def assign(did, value):
-                print(json.dumps({"action": "assignment", "did": did, "value": value}))
+            def assign(did, value, *, slot="job"):
+                action = {"action": "assignment", "did": did, "value": value}
+                if slot != "job":
+                    action["slot"] = slot
+                print(json.dumps(action))
 
             def send(parent, root, text):
                 print(json.dumps({"action": "reply", "parent": parent.uri, "root": root.uri, "text": text}))
@@ -196,7 +201,7 @@ def dry_run(args, allowed):
 
             clock = {"now": lambda: utc_time(fixture["now"])} if "now" in fixture else {}
             pilot = Pilot(inbox, allowed, jobs, read=read, assign=assign, send=send,
-                          vacancy=lambda: suggestion(args.config), **clock)
+                          vacancy=lambda: suggestion(args.config), postings=postings, **clock)
             while (status := pilot.run_one()) is not None:
                 if status in ("retry", "failed", "unknown"):
                     print(f"Dry run ended with outcome {status}", file=sys.stderr)

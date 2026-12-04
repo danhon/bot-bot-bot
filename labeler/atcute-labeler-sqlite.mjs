@@ -7,6 +7,10 @@ import { Secp256k1PrivateKey } from "@atcute/crypto";
 import { ConsumerTooSlowError, FutureCursorError, Labeler } from "@atcute/labeler";
 import { WebSocketServer } from "ws";
 
+export function assignmentSlot(value) {
+  return value.startsWith("sf-posting-") ? "posting" : "job";
+}
+
 class SqliteLabelStore {
   constructor(path) {
     this.db = new DatabaseSync(path);
@@ -22,7 +26,7 @@ class SqliteLabelStore {
     `);
     this.insert = this.db.prepare("INSERT INTO labels (uri, payload) VALUES (?, ?)");
     this.latest = this.db.prepare("SELECT MAX(seq) AS seq FROM labels");
-    this.latestForSubject = this.db.prepare("SELECT payload FROM labels WHERE uri = ? ORDER BY seq DESC LIMIT 1");
+    this.latestForSubject = this.db.prepare("SELECT payload FROM labels WHERE uri = ? ORDER BY seq DESC");
     this.events = this.db.prepare("SELECT seq, payload FROM labels WHERE seq > ? ORDER BY seq LIMIT ?");
   }
 
@@ -53,9 +57,12 @@ class SqliteLabelStore {
     }));
   }
 
-  lastLabel(uri) {
-    const row = this.latestForSubject.get(uri);
-    return row ? decode(row.payload) : null;
+  lastLabel(uri, slot) {
+    for (const row of this.latestForSubject.iterate(uri)) {
+      const label = decode(row.payload);
+      if (assignmentSlot(label.val) === slot) return label;
+    }
+    return null;
   }
 
   query(uriPatterns, after, limit) {

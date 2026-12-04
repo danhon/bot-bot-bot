@@ -23,6 +23,7 @@ NOT_FOUND = "app.bsky.feed.defs#notFoundPost"
 DID = r"did:(?:plc:[a-z2-7]{24}|web:[a-zA-Z0-9._:%-]+)"
 POST_URI = rf"at://({DID})/app\.bsky\.feed\.post/[A-Za-z0-9._~:-]{{1,512}}"
 JOB = r"sf-(?:ens|ltjg|lt|ltcmdr|cmdr)-[a-z-]{1,90}"
+POSTING = r"sf-posting-[a-z-]{1,89}"
 MAX_AGE = timedelta(minutes=15)
 INDEX_GRACE = timedelta(seconds=30)
 USAGE = "Mention me with claim <job-code>, switch <job-code>, or remove. Choose a code from the Starfleet Jobs catalog."
@@ -103,27 +104,38 @@ def jetstream_url(origin: str, allowed: set[str], cursor: int | None) -> str:
     return f"{origin.rstrip('/')}/xrpc/network.bsky.jetstream.subscribeEvents?{urlencode(query)}"
 
 
-def read_job_policy(path: Path) -> dict[str, str]:
+def read_assignment_policy(path: Path) -> tuple[dict[str, str], dict[str, str]]:
     document = json.loads(path.read_text(encoding="utf-8"))
     values = member(document, "labelValues")
     definitions = member(document, "labelValueDefinitions")
     if not isinstance(values, list) or not isinstance(definitions, list):
-        raise ValueError("The label policy must declare job values and their display names")
-    codes = {value for value in values if isinstance(value, str) and re.fullmatch(JOB, value)}
-    jobs = {}
-    for definition in definitions:
-        code = member(definition, "identifier")
-        locales = member(definition, "locales")
-        if not isinstance(code, str) or code not in codes or not isinstance(locales, list):
-            continue
-        for locale in locales:
-            name = member(locale, "name")
-            if member(locale, "lang") == "en" and isinstance(name, str) and name.strip():
-                jobs[code] = name.replace("#", "").strip()
-                break
-    if not jobs or jobs.keys() != codes:
-        raise ValueError("The label policy needs an English name for every declared job code")
-    return jobs
+        raise ValueError("The label policy must declare values and their display names")
+
+    def read_names(pattern):
+        codes = {value for value in values if isinstance(value, str) and re.fullmatch(pattern, value)}
+        names = {}
+        for definition in definitions:
+            code = member(definition, "identifier")
+            locales = member(definition, "locales")
+            if not isinstance(code, str) or code not in codes or not isinstance(locales, list):
+                continue
+            for locale in locales:
+                name = member(locale, "name")
+                if member(locale, "lang") == "en" and isinstance(name, str) and name.strip():
+                    names[code] = name.replace("#", "").strip()
+                    break
+        if names.keys() != codes:
+            raise ValueError("The label policy needs an English name for every declared assignment code")
+        return names
+
+    jobs = read_names(JOB)
+    if not jobs:
+        raise ValueError("The label policy must declare at least one job code")
+    return jobs, read_names(POSTING)
+
+
+def read_job_policy(path: Path) -> dict[str, str]:
+    return read_assignment_policy(path)[0]
 
 
 def strip_hashtags(text: str) -> str:
@@ -240,10 +252,12 @@ class Inbox:
 
 
 class Pilot:
-    def __init__(self, inbox, allowed, jobs, *, read, assign, send, vacancy, now=lambda: datetime.now(UTC)):
+    def __init__(self, inbox, allowed, jobs, *, read, assign, send, vacancy, postings=None,
+                 now=lambda: datetime.now(UTC)):
         self.inbox = inbox
         self.allowed = allowed
         self.jobs = jobs
+        self.postings = {} if postings is None else postings
         self.read = read
         self.assign = assign
         self.send = send
@@ -318,6 +332,17 @@ class Pilot:
 
     def response(self, author: str, body: str) -> str:
         words = body.casefold().split()
+        if words and words[0] == "posting":
+            if not self.postings:
+                return "Posting claims are currently closed."
+            if words == ["posting", "remove"]:
+                self.assign(author, None, slot="posting")
+                return "Your Starfleet Posting label is cleared."
+            if len(words) == 2 and words[1] in self.postings:
+                code = words[1]
+                self.assign(author, code, slot="posting")
+                return f"Your Starfleet label is {self.postings[code]}. Mention me with posting remove to clear it."
+            return "Mention me with posting <posting-code> or posting remove. Choose a code from the Posting catalog."
         if words == ["remove"]:
             self.assign(author, None)
             return "Your Starfleet job label is cleared."

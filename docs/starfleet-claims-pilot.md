@@ -6,12 +6,14 @@ Starfleet Jobs with one of these requests.
 - `@joinstarfleet.bsky.social claim <job-code>` grants the selected fictional job to the author.
 - `@joinstarfleet.bsky.social switch <job-code>` replaces the author's current job.
 - `@joinstarfleet.bsky.social remove` clears it.
+- `@joinstarfleet.bsky.social posting <posting-code>` sets or changes the current duty station.
+- `@joinstarfleet.bsky.social posting remove` clears the duty station.
 - An ordinary mention gets a generated Starfleet Jobs vacancy.
 
-Use a code from the current approved job catalog. The pilot validates the bot's
+Use a code from the current approved job or Posting catalog. The pilot validates the bot's
 DID in the mention facet and uses the post author's DID as the label subject.
 Requests and replies are public posts, and the labeler distributes the signed job
-label to its subscribers. Tell each tester this before adding their DID. Replies
+and Posting labels to its subscribers. Tell each tester this before adding their DID. Replies
 carry no hashtags.
 
 ## Process boundaries
@@ -72,6 +74,10 @@ A separate Jetstream connection resumed at the completed removal's
 cursor and received the same event again. Ingesting it into a snapshot
 of the pilot inbox preserved its sent status and reply URI. The live
 listener and worker stayed running throughout this replay check.
+
+At 5:10 p.m. Pacific, an ordinary mention produced one hashtag-free
+vacancy reply about 1.4 seconds after its Jetstream event. The signed
+label history and subscriber profile still showed no active job.
 
 ## Offline verification
 

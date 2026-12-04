@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { chmod, mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { dirname } from "node:path";
-import { startAtcute } from "./atcute-labeler-sqlite.mjs";
+import { assignmentSlot, startAtcute } from "./atcute-labeler-sqlite.mjs";
 import { preparePrivateSocket } from "./private-socket.mjs";
 
 const didPattern = /^did:(?:plc:[a-z2-7]{24}|web:[a-zA-Z0-9._:%-]+)$/;
@@ -31,8 +31,8 @@ const labeler = await startAtcute({
 });
 let pendingWrite = Promise.resolve();
 
-async function assign(did, value) {
-  const previous = labeler.store.lastLabel(did);
+async function assign(did, value, slot) {
+  const previous = labeler.store.lastLabel(did, slot);
   const current = previous && !previous.neg ? previous.val : null;
   if (value === current) return { changed: false, value };
   const lastTimestamp = previous ? Date.parse(previous.cts) : 0;
@@ -44,9 +44,11 @@ async function assign(did, value) {
   return { changed: true, value };
 }
 
+const slots = new Map([["/assignment", "job"], ["/assignment/posting", "posting"]]);
 const control = createServer({ requestTimeout: 5_000 }, async (request, response) => {
   response.setHeader("Content-Type", "application/json");
-  if (request.method !== "PUT" || request.url !== "/assignment") {
+  const slot = slots.get(request.url);
+  if (request.method !== "PUT" || !slot) {
     response.writeHead(404).end('{"error":"NotFound"}');
     return;
   }
@@ -69,11 +71,11 @@ const control = createServer({ requestTimeout: 5_000 }, async (request, response
   }
   const { did, value } = assignment ?? {};
   if (typeof did !== "string" || did.length > 256 || !didPattern.test(did) ||
-      (value !== null && !values.has(value))) {
+      (value !== null && (!values.has(value) || assignmentSlot(value) !== slot))) {
     response.writeHead(400).end('{"error":"InvalidAssignment"}');
     return;
   }
-  const result = pendingWrite.then(() => assign(did, value));
+  const result = pendingWrite.then(() => assign(did, value, slot));
   pendingWrite = result.catch(() => {});
   try {
     response.end(JSON.stringify(await result));

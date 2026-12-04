@@ -177,6 +177,31 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(self.assignments, [(AUTHOR, first), (AUTHOR, "sf-ens-artifact-curator"), (AUTHOR, None)])
         self.assertEqual(len(self.sent), 3)
 
+    def test_posting_commands_are_explicit_and_target_only_the_posting_slot(self):
+        posting = "sf-posting-tranquility-base"
+        station = "Posting · Tranquility Base"
+
+        def assign(author, value, *, slot="job"):
+            self.assignments.append((slot, author, value))
+
+        first_job = next(iter(JOBS))
+        with Inbox(self.path, BOT, "test") as inbox:
+            for seq, body in enumerate((f"claim {first_job}", f"posting {posting}",
+                                         f"claim {posting}", "remove", "posting remove"), 1):
+                self.ingest(inbox, event(seq, f"{HANDLE} {body}", key=f"posting-{seq}"))
+            pilot = Pilot(inbox, self.allowed, JOBS, postings={posting: station},
+                          read=self.read, assign=assign, send=self.send,
+                          vacancy=lambda: "Available assignment.", now=lambda: NOW)
+            self.assertEqual([pilot.run_one() for _ in range(5)], ["sent"] * 5)
+        self.assertEqual(self.assignments, [
+            ("job", AUTHOR, first_job),
+            ("posting", AUTHOR, posting),
+            ("job", AUTHOR, None),
+            ("posting", AUTHOR, None),
+        ])
+        self.assertIn(station, self.sent[1][2])
+        self.assertIn("Posting", self.sent[4][2])
+
     def test_refetch_skips_edited_and_gated_posts_and_checks_author(self):
         with Inbox(self.path, BOT, "test") as inbox:
             for seq in range(1, 4):

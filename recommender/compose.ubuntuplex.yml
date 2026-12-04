@@ -9,7 +9,7 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=traefik_default
-      - traefik.http.routers.bots-experiments.rule=Host(`bots.experiments.verylittlegravitas.com`)
+      - traefik.http.routers.bots-experiments.rule=Host(`bots.experiments.verylittlegravitas.com`) && (Path(`/starfleetjobs`) || PathPrefix(`/starfleetjobs/`))
       - traefik.http.routers.bots-experiments.entrypoints=websecure
       - traefik.http.routers.bots-experiments.tls.certresolver=le
       - traefik.http.routers.bots-experiments.middlewares=public-guard@file,public-compress@file
@@ -23,7 +23,7 @@ services:
       - homepage.group=Public Sites
       - homepage.name=Bots Experiments
       - homepage.icon=mdi-flask-outline
-      - homepage.href=https://bots.experiments.verylittlegravitas.com
+      - homepage.href=https://bots.experiments.verylittlegravitas.com/starfleetjobs/
       - homepage.description=Browser experiments for the bots
       - homepage.instance=my-docker
 

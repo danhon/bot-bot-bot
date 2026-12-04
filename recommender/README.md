@@ -24,6 +24,9 @@ font’s [SIL Open Font License](public/antonio-OFL.txt).
 
 ## Fleet deployment
 
+The public recommender lives at [Starfleet Jobs](https://bots.experiments.verylittlegravitas.com/starfleetjobs/).
+Both forms of the path are routed, with `/starfleetjobs` redirecting to `/starfleetjobs/`.
+
 Run `make deploy` from `recommender/` in the fleet checkout. The fleet gate
 checks the approval and probes `/healthz` on the public host after the rollout.
 [Public-route approval](https://github.com/danhon/bot-bot-bot/issues/8)

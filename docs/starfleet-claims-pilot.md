@@ -90,6 +90,15 @@ both active labels together for a viewer with the labeler selected.
 The bot sent one direct reply to each command, 1.76 and 0.96 seconds
 after their Jetstream events, respectively.
 
+The listener and worker stopped at 5:49 p.m. Pacific as scheduled.
+The tester posted a Posting removal at 5:52 p.m. Pacific. A one-time
+Jetstream replay used the saved cursor to recover that exact post.
+The worker treated the trailing period as punctuation for this request
+and sent one confirmation. The labeler signed a removal for Tranquility
+Base, and Bluesky continued to show the existing Captain Picard Day
+job to subscribers. The replay preserved the cursor and the pilot
+stayed closed.
+
 ## Offline verification
 
 Run the tests with an isolated checkout and synthetic records.

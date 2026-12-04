@@ -7,7 +7,12 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-from interaction_report import Interaction, collect, compose_report, main, run_report, send_report
+import httpx
+from atproto_post import Session
+
+from interaction_report import Interaction, collect, compose_report, main, read_account, run_report, send_report
+from utils.bluesky import Account
+from utils.session_store import use_session
 
 
 END = datetime(2026, 12, 3, 21, tzinfo=UTC)
@@ -26,6 +31,52 @@ def note(when, reason, key):
 
 
 class ReportTests(unittest.TestCase):
+    def test_notification_token_expiry_retries_the_same_page_with_a_saved_session(self):
+        bot_id = "starfleet-jobs"
+        account = Account("jobs.bsky.social", "app-password", "https://pds.example", "did:plc:jobs")
+        expired = Session(account.pds, account.did, account.handle, "old-access", "old-refresh")
+        pages = []
+        logins = []
+
+        def handle(request):
+            method = request.url.path.rsplit("/", 1)[-1]
+            if method == "com.atproto.server.getSession":
+                return httpx.Response(200, json={"did": account.did, "handle": account.handle})
+            if method == "com.atproto.server.createSession":
+                logins.append(request)
+                return httpx.Response(200, json={
+                    "did": account.did, "handle": account.handle,
+                    "accessJwt": "new-access", "refreshJwt": "new-refresh",
+                })
+            self.assertEqual(method, "app.bsky.notification.listNotifications")
+            cursor = request.url.params.get("cursor")
+            auth = request.headers["Authorization"]
+            pages.append((cursor, auth))
+            if cursor is None:
+                return httpx.Response(200, json={
+                    "notifications": [note("2026-12-03T20:30:00Z", "like", "1")], "cursor": "next",
+                })
+            if auth == "Bearer old-access":
+                return httpx.Response(400, json={"error": "ExpiredToken"})
+            return httpx.Response(200, json={"notifications": [note("2026-12-03T20:15:00Z", "follow", "2")]})
+
+        client = httpx.Client
+        with TemporaryDirectory() as directory, patch(
+            "interaction_report.get_account", return_value=account,
+        ), patch("interaction_report.httpx.Client", side_effect=lambda **options: client(
+            transport=httpx.MockTransport(handle), **options,
+        )):
+            state = Path(directory)
+            with use_session(state, bot_id, account) as saved:
+                saved["on_session"](expired)
+            self.assertEqual([event.reason for event in read_account(bot_id, START, END, state)], ["like", "follow"])
+            with use_session(state, bot_id, account) as saved:
+                self.assertEqual(saved["session"].access_jwt, "new-access")
+                self.assertEqual(saved["session"].refresh_jwt, "new-refresh")
+        self.assertEqual(len(logins), 1)
+        self.assertEqual(pages, [(None, "Bearer old-access"), ("next", "Bearer old-access"),
+                                 ("next", "Bearer new-access")])
+
     def test_pagination_uses_a_half_open_window_and_deduplicates(self):
         like = note("2026-12-03T20:30:00Z", "like", "2")
         pages = Mock(side_effect=[

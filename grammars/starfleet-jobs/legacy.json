@@ -1,0 +1,56 @@
+{
+    "old_wanted":[
+        "#wanted_type#: #engineering_role#. #engineering_recruitment_required#. #recruitment_contact_hashtags#\n\n",
+        "#wanted_type#: #arts_jobs#. #arts_recruitment_required#. #recruitment_contact_hashtags#\n\n"
+    ],
+
+    "contact_wanted":[
+        "#contact_type# #contact_person#"
+    ],
+
+    "QUERY_RESPONSES":[],
+
+    "counselor_response":[
+        "#query_response# Starfleet Counselor postings. #wait_boilerplate# #posting_counselor#"
+    ],
+
+    "arts_response":[
+        "#query_response# Starfleet Arts postings. #wait_boilerplate# #posting_arts#"
+    ],
+
+    "engineering_response":[
+        "#query_response# Starfleet Engineering postings. #wait_boilerplate# #posting_engineering#"
+    ],
+
+    "trombone_response":[
+        "#query_response# Starfleet Arts (Trombonist) postings. #wait_boilerplate# #posting_arts_trombone#"
+    ],
+
+    "research_response":[
+        "#query_response# Starfleet User Rearch postings. #wait_boilerplate# #posting_user_research#"
+    ],
+
+    "query_response":[
+        "Query #accept_type#: ",
+        "Query #accept_type# for"
+    ],
+
+    "accept_type":[
+        "accepted",
+        "received",
+        "recognized",
+        "confirmed",
+        "acknowledged",
+        "approved"
+    ],
+
+    "wait_boilerplate":[
+        "\n\n⏳ Working... \n\n⌛️ Working...\n\n📋 Returning one open post:"
+    ],
+
+    "example":[
+        "Immediate Vacancy: (Interspecies Relations) Borg Survivor Support Worker in Astrophysics Department, stationed at Starbase 6372 and on expeditionary vessels as needed.",
+        "Temporary vacancy due to reproductive leave: (Medical) Physical Therapist, Vulcan, Human and Betazoid physiological expertise essential, Andorian an advantage. Stationed at Utopia Planitia.",
+        "Now hiring: Composer in Residence (They Should Have Sent A Poet) instrumentalist or vocalist in  Interpretation And Outreach Group, at Theta VII colony. #StarTrek #Starfleet"
+    ]
+}

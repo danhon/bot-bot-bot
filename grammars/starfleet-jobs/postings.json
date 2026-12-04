@@ -1,0 +1,107 @@
+{
+    "nl":[
+        "\n\n"
+    ],
+
+    "posting_wanted":[
+        "#[this_location:#ship_or_shipyard#]posting_wanted_location#"
+    ],
+
+    "posting_wanted_location":[
+        "INCOMING PRIORITY TRANSMISSION.#nl##wanted_type#, #this_location#: #engineering_product# #engineering_role#.#nl#Mandatory requirements: #engineering_recruitment_required#.#nl##wanted_to_apply#",
+
+        "INCOMING PRIORITY TRANSMISSION.#nl##wanted_type#, #this_location#: #arts_jobs#.#nl#Mandatory requirements: #arts_recruitment_required#.#nl##wanted_to_apply#",
+
+        "INCOMING PRIORITY TRANSMISSION.#nl##wanted_type#, #this_location#: Counselor (#rank#).#nl#Mandatory requirements: #counselor_recruitment_required#.#nl##wanted_to_apply_arts#"
+
+    ],
+
+    "wanted_type":[
+        "Wanted for #immediate_type.capitalize# Deployment due to #vacancy_reason#",
+        "#immediate_type.capitalize# Deployment due to #vacancy_reason#"
+    ],
+
+    "immediate_type":[
+        "immediate",
+        "urgent",
+        "critical",
+        "emergency",
+        "rush",
+        "Priority #greek#"
+    ],
+
+    "contact_type":[
+        "contact the",
+        "send a secure LCARS message to the",
+        "send an LCARS message to the",
+        "send a Priority #greek# LCARS message to the",
+        "open a subspace channel to the",
+        "open a secure subspace channel to the",
+        "open a Priority #greek# subspace channel to the"
+    ],
+
+    "contact_person":[
+        "Staffing Administrator",
+        "Personnel Manager",
+        "Operations Manager",
+        "Deputy Operations Manager"
+    ],
+
+    "wanted_to_apply":[
+        "#contact_type.capitalize# #contact_person# at #this_location# with code #code_pattern# for further details.\n\n#hashtag#"
+    ],
+
+    "wanted_to_apply_arts":[
+        "#contact_type.capitalize# #arts_group# Group #contact_person# at #this_location# with code #code_pattern# for further details.\n\n#hashtag#"
+    ],
+
+    "clearance_levels":[
+        "Alpha 1",
+        "Alpha 2",
+        "Level 1",
+        "Level 3",
+        "Level 4",
+        "Level 4 Alpha",
+        "Level 6",
+        "Level 7",
+        "Level 9",
+        "Level 10",
+        "Level Red",
+        "Priority 3",
+        "Sigma 9"
+    ],
+
+    "vacancy_type":[
+        "#vacancy_subtype_permanent#:",
+        "#vacancy_subtype_permanent# due to #vacancy_reason#:",
+        "Temporary position:",
+        "Temporary position (#temporary_reason#):"
+    ],
+
+    "vacancy_subtype_permanent":[
+        "New job posting",
+        "Immediate vacancy",
+        "Now hiring"
+    ],
+
+    "hashtag":[
+        "#hashtags_1# #hashtags_2#"
+    ],
+
+    "hashtags_1":[
+        "\\#StarfleetCareers",
+        "\\#JoinStarfleet"
+    ],
+
+    "hashtags_2":[
+        "\\#AskUsAboutStarfleet",
+        "\\#Starfleet",
+        "\\#StarfleetRecruitment"
+    ],
+
+    "hashtags_3":[
+        "\\#AskWhatYouCanDoForStarfleet",
+        "\\#LongLivedProsperousCareers",
+        "\\#AskUsAboutOurShoreLeavePolicy"
+    ]
+}

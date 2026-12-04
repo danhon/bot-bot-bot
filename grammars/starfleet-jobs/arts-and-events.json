@@ -1,0 +1,284 @@
+{
+    "arts_recruitment_required":[
+        "#species# species experience (#number_experience_years#), and #clearance_levels# clearance",
+        "#event_type# experience (#number_experience_years#), and #clearance_levels# clearance"
+    ],
+
+    "arts_employer":[
+        "#arts_group# Group",
+        "#arts_group# Group (#arts_group_modifier# Division)"
+    ],
+
+    "experience_species":[
+        "#species# experience #required_type#"
+    ],
+
+    "experience_event":[
+        "#event_type# experience #required_type#"
+    ],
+
+    "experience_engineering_product":[
+        "#engineering_product# experience #required_type#"
+    ],
+
+    "required_type":[
+        "required",
+        "necessary",
+        "mandatory",
+        "needed",
+        "essential"
+    ],
+
+    "arts_experience":[
+        "#experience_species#",
+        "#experience_event#"
+    ],
+
+    "posting_arts":[
+        "#arts_job_all#"
+        ],
+
+    "arts_job_all":[
+        "#arts_jobs#, #arts_employer_experience_location_hashtag#"
+    ],
+
+    "arts_job_archivist":[
+        "#arts_jobs_archivist#, #arts_employer_experience_location_hashtag#"
+    ],
+
+    "arts_job_trombone":[
+        "#arts_jobs_trombone#, #arts_employer_experience_location_hashtag#"
+    ],
+
+    "arts_employer_experience_location_hashtag":[
+        "#arts_employer#, #job_location_ship#. #hashtag#",
+        "#arts_employer# (#arts_experience#), #job_location_ship#. #hashtag#",
+        "with #arts_experience#, #arts_employer#, #job_location_ship#. #hashtag#"
+    ],
+
+    "arts_jobs":[
+        "#arts_job_event_planner#",
+        "#arts_jobs_archivist#",
+        "#arts_jobs_chef#",
+        "#arts_jobs_music#",
+        "#arts_jobs_choreographer#",
+        "Ceramics Artist (Holo and Physical)",
+        "Conference #symposium_role#",
+        "Dancer (#species#)",
+        "Dramaturg (Holodeck)",
+        "Holonovel Writer in Residence",
+        "Holophotographer",
+        "Librarian",
+        "Linguist",
+        "Painter",
+        "Playwright (Holo)",
+        "Playwright (Non-Holo) in Residence",
+        "Poet",
+        "Production Designer (Theater), Physical and Holo",
+        "Sociologist",
+        "Symposium #symposium_role#",
+        "Theatre Director in Residence",
+        "Xenolinguist",
+        "Xenosociologist",
+        "Translator (#species#)",
+        "Ballerina",
+        "Dance Instructor",
+        "Food (Replicated) Critic",
+        "Food Critic",
+        "Maestro"
+    ],
+
+    "symposium_role":[
+        "Director",
+        "Coordinator",
+        "Programmer",
+        "Administrator",
+        "Administrative Assistant"
+    ],
+
+    "arts_jobs_music":[
+        "Composer in Residence",
+        "Opera (Klingon) Composer in Residence",
+        "Opera (Klingon) Lyricist in Residence",
+        "Opera (#species#) Composer/Lyricist in Residence",
+        "#arts_job_music_instrument#",
+        "Vocalist",
+        "Instrumentalist (#species# #music_genres#)",
+        "Vocalist (#species# #music_genres#)"
+    ],
+
+    "arts_job_music_instrument":[
+        "Trombonist (Jazz)",
+        "Trombonist (Classical)",
+        "#arts_job_trombone#",
+        "Flautist",
+        "Instrumentalist (#species# #music_genres#)",
+        "Instrumentalist"
+    ],
+
+    "arts_jobs_trombone":[
+        "Trombonist (Jazz)",
+        "Trombonist (#music_genres#)"
+        ],
+
+    "music_genres":[
+        "Popular Music",
+        "Opera",
+        "Jazz",
+        "Electronic",
+        "Electronic (Theremin)",
+        "Classical",
+        "Heavy Metal",
+        "Folk",
+        "Hip-Hop",
+        "Dance",
+        "Dubstep",
+        "Progressive Rock",
+        "Rock",
+        "Emo"
+    ],
+
+    "arts_job_event_planner":[
+        "Event Planner (#event_type#)",
+        "#event_type# Event Planner"
+    ],
+
+    "arts_jobs_chef":[
+        "Food Replicator Templates (#officer_group.s#) Test Kitchen #chef_role# (#kitchen_station# or #species#-equivalent)"
+    ],
+
+    "officer_group":[
+        "Junior Officer",
+        "Senior Officer",
+        "NCO"
+    ],
+
+    "chef_role":[
+        "Executive Chef",
+        "Sous Chef",
+        "Senior Chef"
+    ],
+
+    "kitchen_station":[
+        "Saucier",
+        "Poissonnier",
+        "Rotisseur",
+        "Grillardin",
+        "Friturier",
+        "Entremetier",
+        "Potager",
+        "Legumier",
+        "Tournant",
+        "Garde Manger",
+        "Boucher",
+        "Pattisier"
+    ],
+
+    "arts_jobs_archivist":[
+        "Archivist (#earth_legacy_media#)",
+        "Archivist (#species# #media_type#)"
+    ],
+
+    "earth_legacy_media":[
+        "#earth_decade# Earth Television",
+        "#earth_decade# Earth Cinema",
+        "#earth_decade# Earth Literature",
+        "Pre-First Contact Earth Interactive Media"
+    ],
+
+    "earth_decade":[
+        "1930s",
+        "1940s",
+        "1950s",
+        "1960s",
+        "1970s",
+        "1980s",
+        "1990s",
+        "2000s",
+        "2020s"
+    ],
+
+    "media_type":[
+        "Literature",
+        "Music",
+        "Poetry",
+        "2D Moving Image",
+        "Graphic Novels"
+    ],
+
+    "arts_jobs_choreographer":[
+        "Choreographer",
+        "Choreographer (#choreography_type#)"
+    ],
+
+    "choreography_type":[
+        "Ferengi Mating Dance",
+        "Chu Chu",
+        "Latinum Dance",
+        "Orion",
+        "#species#",
+        "Day of Honor"
+    ],
+
+    "arts_group":[
+        "Interpretation and Outreach",
+        "Inter-species Reconciliation",
+        "Dominion War Rehabilitation",
+        "Borg War Rehabilitation",
+        "Temporal Displacement Rehabilitation",
+        "Cultural Exchange",
+        "Romulan Refugee Services",
+        "Heritage Preservation",
+        "#species# Cultural Center",
+        "Decolonization Mediation",
+        "Truth and Reconciliation",
+        "#event_type# Planning, Starfleet HR (Events)"
+    ],
+
+    "event_type":[
+        "Day of Honor",
+        "Captain Picard Day",
+        "Admiral (nee Captain) Picard Day",
+        "First Contact Day",
+        "Federation Day",
+        "Halloween",
+        "Kot'baval Festival",
+        "Kal Rekk",
+        "Rumarie",
+        "Tal-Shanar",
+        "Bajoran Time of Cleansing",
+        "Bajoran Peldor Festival",
+        "First Meal",
+        "Ktarian Music Festival",
+        "Lohlunat",
+        "Mother's Day",
+        "Naming Day",
+        "Wedding (#wedding_type#)"
+    ],
+
+    "SPECIAL_event_type_captain_picard":[
+        "Captain Picard Day",
+        "Admiral (nee Captain) Picard Day"
+    ],
+
+    "wedding_type":[
+        "Starfleet standard non-denominational",
+        "Andorian",
+        "Amerind",
+        "Betazoid",
+        "Ferengi",
+        "Klingon",
+        "Human",
+        "Bajoran",
+        "Tavnian",
+        "Vulcan",
+        "Risian",
+        "Tellarite"
+    ],
+
+    "arts_group_modifier":[
+        "Second Contact",
+        "Second Contact Support Services",
+        "Civilian Liaison"
+    ]
+}

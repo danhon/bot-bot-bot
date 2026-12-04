@@ -1,0 +1,188 @@
+{
+    "engineering_recruitment_required":[
+        "#engineering_product# experience (#number_experience_years#)",
+        "#engineering_product# experience (#number_experience_years#) and #clearance_levels# clearance"
+    ],
+
+    "posting_user_research":[
+        "#engineering_seniority# #user_research_roles# (#species#), #engineering_product# in #user_research_employer_location_hashtag#",
+        "#engineering_seniority# #user_research_roles#, #engineering_product# in #user_research_employer_location_hashtag#"
+    ],
+
+    "user_research_employer_location_hashtag":[
+        "#starfleet_group#, #job_location_shipyard#. #hashtag# \\#StarfleetUserResearch \\#IDIC"
+    ],
+
+    "starfleet_group":[
+        "#group_kind# (#group#)",
+        "#group_kind#"
+    ],
+
+    "user_research_roles":[
+        "User Researcher",
+        "Forward User Researcher",
+        "Qualitative User Researcher",
+        "Quantitative User Researcher",
+        "Temporal User Researcher",
+        "Ethical User Researcher"
+    ],
+
+    "engineering_seniority":[
+        "Lead",
+        "Junior",
+        "Senior",
+        "Chief",
+        "Individual Contributor"
+    ],
+
+    "engineering_role":[
+        "#engineering_jobs#",
+        "#engineering_seniority# #engineering_jobs#"
+     ],
+
+    "engineering_jobs":[
+        "#species#-#species# Integration Engineer",
+        "Agile Coach",
+        "Alternate Universe Integration Specialist",
+        "Architect",
+        "Automated Testing Engineer",
+        "Content Design and Translation (#species#)",
+        "Content Designer",
+        "Content Ethicist",
+        "Data Model Specialist",
+        "Database Administrator",
+        "Design Engineer",
+        "Designer",
+        "Dilithium Crystal Servo Subsystem",
+        "DevSecOps Engineer",
+        "Diagnostic Engineer",
+        "Emoji Designer (#species#)",
+        "Engineer",
+        "EPS Control Specialist",
+        "ETL Engineer",
+        "Holoprogrammer",
+        "InfoSec Specialist",
+        "Integration Engineer (#legacy_video#)",
+        "Integration Engineer",
+        "Interaction Prototyper",
+        "Intern",
+        "IV&V (Independent Verification and Validation) Specialist",
+        "Legacy 21st Century Integration Specialist",
+        "Legacy Collaboration Technologies (Earth, Microsoft) Specialist",
+        "Legacy Languages And Protocols (Earth) Specialist",
+        "Manual Testing Engineer",
+        "Microinteraction Designer",
+        "Operations Engineer",
+        "Oracle Database Integration Specialist",
+        "Product Manager",
+        "Prototype Designer",
+        "Quality Assurance Engineer",
+        "SAFe Coach",
+        "Scrum Master",
+        "Service Designer",
+        "Forms Designers",
+        "Data Ethicist",
+        "Technical Ethicist",
+        "Technical Writer",
+        "Technician",
+        "Tester",
+        "Unicode (Federation Standard) Specialist",
+        "Workflow Process Analyst"
+    ],
+
+    "temporal_roles":[
+        "Designer",
+        "Content Designer",
+        "Service Designer",
+        "Emoji Designer",
+        "UX Designer",
+        "UI Designer",
+        "User Researcher",
+        "Developer",
+        "Prototype Designer",
+        "Microinteraction Designer",
+        "Forms Designers",
+        "SAFe Coach",
+        "Scrum Master",
+        "Oracle Database Integration Specialist",
+        "Product Manager",
+        "Data Model Specialist",
+        "Database Administrator",
+        "Quality Assurance Engineer",
+        "Architect",
+        "Operations Engineer",
+        "ETL Engineer",
+        "Frontend Designer",
+        "Frontend Designer (Contemporary Frameworks)"
+    ],
+
+    "role_design":[
+        "Designer",
+        "Content Designer",
+        "Service Designer",
+        "Emoji Designer (#species#)",
+        "Prototype Designer",
+        "Microinteraction Designer"
+      ],
+
+    "group":[
+        "#systems# Systems Group",
+        "#systems# Division"
+    ],
+
+    "systems":[
+        "Defensive",
+        "Navigation",
+        "Starship Bridge",
+        "EPS Power Distribution",
+        "Environmental",
+        "Astrometrics",
+        "Survey",
+        "Science",
+        "Temporal Engineering",
+        "Legacy Product Support",
+        "Temporal Mechanics",
+        "Catering",
+        "Staffing Resources",
+        "Shuttlecraft",
+        "Runabout",
+        "Probe",
+        "Subspace Relay",
+        "Main Computer Core",
+        "Planetary Geosciences"
+    ],
+
+    "group_kind":[
+        "Starfleet Engineering",
+        "Starfleet Advanced Technologies",
+        "Advanced Technologies",
+        "Starfleet Research",
+        "Section 31",
+        "First Contact Protocols",
+        "Second Contact Protocols",
+        "Starfleet Medical",
+        "Internal Affairs",
+        "Starfleet Intelligence",
+        "Tactical Analysis",
+        "Stellar Imaging",
+        "Exploratory Division",
+        "Training Division",
+        "Federation Department of Cartography (Secondment)",
+        "Federation Department of Temporal Investigations (Secondment)",
+        "Federation Temporal Integrity Commission (Secondment)"
+    ],
+
+    "posting_engineering":[
+        "#engineering_product# #engineering_role# in #starfleet_group#, #job_location_shipyard#. #hashtag# #engineering_hashtags#"
+    ],
+
+    "posting_spotlight_engineering_mobile":[
+        "Spotlight on \\#StarfleetAdvancedMobileTechnology: #mobile_device# #engineering_jobs# with #number_experience_years# experience wanted, for new #sensors# initiative in #starfleet_group#. Contact #shipyards# with reference #code_pattern# for more information.#nl##hashtag# #engineering_hashtags#",
+        "Spotlight on \\#StarfleetAdvancedMobileTechnology: #starfleet_group# is looking for a #mobile_device# #engineering_jobs# with #number_experience_years# experience, for their new #sensors# initiative. Contact #shipyards# with reference #code_pattern# for more information.#nl##hashtag# #engineering_hashtags#"
+    ],
+
+    "engineering_hashtags":[
+        "\\#StarfleetEngineeringGetsItDone",
+        "\\#StarfleetMiracleWorkers"
+    ]
+}

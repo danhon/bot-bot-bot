@@ -1,0 +1,292 @@
+{
+    "shape_type": [
+        "curves",
+        "angles",
+        "rectangles",
+        "cuboids",
+        "spheres",
+        "hexagons",
+        "spirals",
+        "vortices"
+    ],
+
+    "symphony_type": [
+        "symphony",
+        "elaborate composition",
+        "outstanding amalgam"
+    ],
+
+    "#### CONSTRUCTION RELATED":[],
+
+    "material_including_alloy": [
+        "#materials#-alloy",
+        "#materials#"
+    ],
+
+    "structural_material": [
+        "#material_including_alloy# #wall_type_thing#",
+        "thick #material_including_alloy# #wall_type_thing#",
+        "#number_0_to_9# meter thick #material_including_alloy# #wall_type_thing#"
+    ],
+
+    "#### BUILDING DESCRIPTORS": [],
+
+    "bad_structure":[
+        "#bad_place_phrase# #structure#"
+    ],
+
+    "building_description": [
+        "that resembles #resemble_thing.a#"
+    ],
+
+    "resemble_thing": [
+        "stack of Borg cubes",
+        "Crystaline entity",
+        "giant stack of Borg cubes",
+        "Dyson sphere",
+        "wormhole",
+        "series of waves and curves",
+        "subspace tear",
+        "subspace fold"
+    ],
+
+    "architecture_genre": [
+        "modernist",
+        "deconstructivist",
+        "Art Deco",
+        "brutalist",
+        "functuonalist",
+        "Bauhaus",
+        "trangressive",
+        "#species#ist"
+    ],
+
+    "bad_place_phrase": [
+        "#derelict_kind#",
+        "#bad_place#",
+        "#bad_place#, #derelict_kind#",
+        "#derelict_kind#, #bad_place#"
+    ],
+
+    "derelict_kind": [
+        "derelict",
+        "dilapidated",
+        "ramshackle",
+        "run-down",
+        "rickety",
+        "disused",
+        "abandoned",
+        "decrepit",
+        "deteriorating",
+        "neglected"
+    ],
+
+    "bad_place": [
+        "cramped",
+        "awkward",
+        "overcrowded",
+        "dark",
+        "dingy",
+        "unwelcoming",
+        "inhospitable",
+        "uninspiring",
+        "boring",
+        "dull",
+        "dreary",
+        "tame",
+        "lackluster",
+        "tedious"
+    ],
+
+    "reclaimed_type": [
+        "reclaimed",
+        "renovated",
+        "modernized",
+        "remodeled",
+        "overhauled",
+        "refurbished",
+        "revamped",
+        "refitted",
+        "refurnished"
+    ],
+
+    "modern": [
+        "#cutting_edge_type#"
+    ],
+
+    "cutting_edge_type": [
+        "cutting-edge",
+        "modern",
+        "contemporary",
+        "up to the stardate",
+        "fashionable",
+        "stylish",
+        "chic",
+        "forward-looking",
+        "voguish",
+        "progressive"
+    ],
+
+    "descriptor": [
+        "#colourful_type#"
+    ],
+
+    "colourful_type": [
+        "colourful",
+        "vivid",
+        "brilliant",
+        "glowing",
+        "radiant"
+    ],
+
+    "integration_type": [
+        "integration",
+        "installation",
+        "configuration",
+        "fitting",
+        "insertion"
+    ],
+
+    "#### BUILDING COMPONENTS":[],
+
+    "passages": [
+        "avenue",
+        "conveyor",
+        "corridor",
+        "door",
+        "dumbwaiter",
+        "entrance",
+        "entryway",
+        "exit",
+        "foyer",
+        "gate",
+        "hallway",
+        "hatch",
+        "ladder",
+        "opening",
+        "passage",
+        "passageway",
+        "path",
+        "pit",
+        "secret door",
+        "staircase",
+        "stairway",
+        "step",
+        "track",
+        "trail",
+        "trapdoor",
+        "tunnel",
+        "walkway",
+        "Jeffries tube"
+    ],
+
+    "rooms": [
+        "aerary",
+        "alcove",
+        "anatomical theatre",
+        "anechoic chamber",
+        "antechamber",
+        "anteroom",
+        "armory",
+        "assembly room",
+        "atelier",
+        "attic",
+        "auditorium",
+        "backroom",
+        "ballroom",
+        "basement",
+        "bathroom",
+        "bedroom",
+        "billiard room",
+        "boardroom",
+        "boudoir",
+        "breakfast nook",
+        "breezeway",
+        "cabin",
+        "cafeteria",
+        "caldarium",
+        "cellar",
+        "changing room",
+        "chapel",
+        "classroom",
+        "clean room",
+        "cloakroom",
+        "closet",
+        "cold room",
+        "common room",
+        "computer laboratory",
+        "conference room",
+        "conservatory",
+        "control room",
+        "conversation pit",
+        "corner office",
+        "courtroom",
+        "cry room",
+        "darkroom",
+        "den",
+        "dining room",
+        "dormitory",
+        "drawing room",
+        "dressing room",
+        "electrical room",
+        "emergency room",
+        "engine room",
+        "equipment room",
+        "family room",
+        "fitting room",
+        "foyer",
+        "game room",
+        "garage",
+        "guest room",
+        "gym",
+        "kitchen",
+        "laboratory",
+        "laundry room",
+        "library",
+        "living room",
+        "lobby",
+        "locker room",
+        "loft",
+        "lounge",
+        "map room",
+        "mud room",
+        "newsroom",
+        "nursery",
+        "office",
+        "pantry",
+        "parlor",
+        "playroom",
+        "pool room",
+        "rec room",
+        "salon",
+        "sauna",
+        "schoolroom",
+        "showroom",
+        "sitting room",
+        "staff room",
+        "stockroom",
+        "storm cellar",
+        "studio",
+        "study",
+        "sunroom",
+        "tearoom",
+        "throne room",
+        "transmission control room",
+        "utility room",
+        "waiting room",
+        "washroom",
+        "weight room",
+        "wine cellar",
+        "wiring closet",
+        "workshop"
+      ],
+
+    "wall_type_thing": [
+      "walls",
+      "roofing",
+      "columns",
+      "supports",
+      "struts",
+      "foundations"
+        ]
+}

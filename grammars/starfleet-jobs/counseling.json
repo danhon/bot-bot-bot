@@ -1,0 +1,105 @@
+{
+    "counselor_mass":[
+        "Synthehol #abuse_type# Syndrome",
+        "Holodeck #abuse_type# Syndrome",
+        "Ketracel White #abuse_type# Syndrome",
+        "Ktarian Game #abuse_type#",
+        "Hypospray #abuse_type#",
+        "Generalized Anxiety Disorder",
+        "Artifact-Induced Psychotic Disorder (Delusional)",
+        "Artifact-Induced Psychotic Disorder (Hallucinatory)",
+        "Temporal Displacement Induced Psychotic Disorder",
+        "Alternate Universe Displacement Induced Psychotic Disorder",
+        "#phobia#",
+        "#counselor_specialty_transporter#",
+        "Ascension"
+    ],
+
+    "counselor_recruitment_required":[
+        "#counselor_experience_specialty_years#",
+        "#counselor_experience_specialty_years# and #experience_lifeform_years#",
+        "#counselor_experience_specialty_years# and #clearance_levels# clearance"
+    ],
+
+    "counselor_experience_specialty_years":[
+        "#counselor_specialty# (#number_experience_years#)"
+    ],
+
+    "experience_species_years":[
+        "#species# experience (#number_experience_years#)"
+    ],
+
+    "experience_lifeform_years":[
+        "#lifeform_types# lifeforms (#number_experience_years#)"
+    ],
+
+    "posting_counselor":[
+        "Counselor (#rank#), specializing in #counselor_specialty# with #focus_on# #lifeform_types# lifeforms, #job_location_ship#. #hashtag# #counselor_hashtags#"
+    ],
+
+    "focus_on":[
+        "a focus on",
+        "experience of",
+        "specialist experience in"
+    ],
+
+    "counselor_hashtags":[
+        "\\#LiveLongAndProsper",
+        "\\#StarfleetDoNoHarm",
+        "\\#AdAstraPerAspera",
+        "\\#StarfleetCounselorsNotEngineers"
+    ],
+
+    "counselor_specialty":[
+        "Psychology",
+        "Psychiatry",
+        "Space Psychology",
+        "Posttraumatic Stress Disorder",
+        "Borg Rehabilitation",
+        "Borg Assimilation",
+        "Synthehol #abuse_type# Syndrome",
+        "Holodeck #abuse_type# Syndrome",
+        "Ketracel White #abuse_type# Syndrome",
+        "Ktarian Game #abuse_type#",
+        "Hypospray #abuse_type#",
+        "Generalized Anxiety Disorder",
+        "Artifact-Induced Psychotic Disorder (Delusional)",
+        "Artifact-Induced Psychotic Disorder (Hallucinatory)",
+        "Temporal Displacement Induced Psychotic Disorder",
+        "Alternate Universe Displacement Induced Psychotic Disorder",
+        "Temporal War Rehabilitation",
+        "Dominion War Rehabilitation",
+        "Sentient Machine Therapy",
+        "#phobia#",
+        "#counselor_specialty_transporter#",
+        "Ascension",
+        "#plague_type# Survivor Rehabilitation"
+    ],
+
+    "counselor_specialty_transporter":[
+        "Transporter-Induced Psychotic Disorder (Delusional)",
+        "Transporter-Induced Psychotic Disorder (Hallucinatory)",
+        "Transporter Anxiety (Clone)",
+        "Transporter Anxiety (Original)"
+    ],
+
+    "abuse_type":[
+        "Abuse",
+        "Dependency",
+        "Addiction",
+        "Induced Anxiety",
+        "Induced Psychosis"
+    ],
+
+    "phobia":[
+        "Phobia (#lifeform_types# lifeforms)",
+        "Fludic space phobia",
+        "Space phobia",
+        "Phobia (#species#)",
+        "Phobia (Transporter)",
+        "Phobia (Wormhole)",
+        "Phobia (Borg)",
+        "Phobia (Interdimensional Travel)",
+        "Phobia (Parasitic lifeforms)"
+    ]
+}

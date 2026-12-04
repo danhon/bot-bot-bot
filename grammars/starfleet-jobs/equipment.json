@@ -1,0 +1,455 @@
+{
+    "mobile_device":[
+        "PADD #mobile_device_system#",
+        "Tricorder #mobile_device_system#"
+    ],
+
+    "engineering_product":[
+        "#thing# (#subthing#)"
+    ],
+
+    "system_order":[
+        "Primary",
+        "Secondary",
+        "Auxiliary"
+    ],
+
+    "thing":[
+        "#product#"
+    ],
+
+    "product":[
+        "#bridge#",
+        "#combadge#",
+        "#hazard#",
+        "#holodeck#",
+        "#PADD#",
+        "#transporter#",
+        "#turbolift#",
+        "#universal_translator#",
+        "#warp#",
+        "#video#",
+        "Backup Power Systems",
+        "Bioneural Gel Pack",
+        "Bulkhead Management",
+        "Cetacean Operations",
+        "Coolant Manifold",
+        "Coolant",
+        "Crew 360 Review",
+        "Crew Accomodation Preferences",
+        "Crew Catering Relationship Management",
+        "Crew Cosmetic Services Resource Management",
+        "Crew Evaluation",
+        "Crew Roster",
+        "Deflector Dish",
+        "Electronic Health Record",
+        "Holosuite Booking System",
+        "Emergency Lighting",
+        "Emergency Transporter",
+        "Emergency Command Hologram",
+        "Emergency Medical Hologram",
+        "Emergency Counselor Hologram",
+        "Enterprise Nacelle Lifecycle Management",
+        "Heisenberg Compensator",
+        "Holographic Emitter",
+        "Hypospray",
+        "Impulse Engine",
+        "Industrial Replicator",
+        "Inertial Damping",
+        "Surgical Suite",
+        "Isolinear Chip",
+        "Isolinear Core",
+        "Isolinear Rod",
+        "Jeffries Tube",
+        "LCARS/Borg Integration",
+        "LCARS Software Update Server",
+        "LCARS Content Cache",
+        "Main Computer Core",
+        "Main Computer Core (Virtual Machine Compatibility)",
+        "Matter/Antimatter Reaction Chamber",
+        "Medical #tricorder#",
+        "Optical Data Network",
+        "Pattern Buffer",
+        "Pattern Enhancer",
+        "Personal Replicator (Beverages)",
+        "Personnel Assignments",
+        "Phase Discriminator",
+        "Phaser",
+        "Prefix Code",
+        "Photon Torpedo",
+        "Plasma Coolant",
+        "Prototype Combadge",
+        "Quantum Torpedo",
+        "Replicator",
+        "Security",
+        "Self-Destruct",
+        "#sensors#",
+        "Saucer Separation",
+        "#shields#",
+        "Shuttle Logistics",
+        "Shuttle Replicator",
+        "Structural Integrity Field",
+        "Subspace Communications",
+        "Subspace Relay (Legacy TCP/IP)",
+        "Subspace Relay (DNS)",
+        "Subspace Relay (NTP)",
+        "Subspace Relay (UDP)",
+        "Tractor Beam Harmonics",
+        "Tractor Beam",
+        "#tricorder#",
+        "Lifeboat",
+        "Antimatter Pod Hatch",
+        "Tractor Beam Emitter",
+        "Nacelle Plasma Injection System",
+        "Nacelle Control Room #system_order# Panel",
+        "Impulse Engine Antimatter Storage Pod",
+        "Impulse Engine EPS Distribution Node",
+        "Impulse Engine Systems Program",
+        "RCS Thruster (#system_order#)",
+        "Micron Junction Link",
+        "Genetronic replicator",
+        "Isotropic Restraint",
+        "Medical Kit Inventory Management System",
+        "Biocomputer",
+        "Biofunction Monitor",
+        "DNA Code Analyzer",
+        "Electron Resonance Scanner",
+        "Medical Scanner",
+        "Molecular Scanner",
+        "Neurocortical Monitor",
+        "Neuro-nalyzer",
+        "Phoretic Analyzer",
+        "Psycho-Tricorder",
+        "Autosuture",
+        "Bio-temporal chamber",
+        "Cellular Regeneration Chamber",
+        "Cortical Inhibitor",
+        "Delta-wave Inducer",
+        "Neural Transducer",
+        "Pumonary Scanner",
+        "Neural Stimulator",
+        "Tactical Array",
+        "Hull Polarization System",
+        "Landing Strut",
+        "Gravimetric Protostar Containment System",
+        "Protostar Engine",
+        "Third Nacelle Deployment System"
+    ],
+
+    "sensors":[
+        "#sensor_phrase#",
+        "#sensor_phrase# #sensor_affix#"
+    ],
+
+    "sensor_phrase":[
+        "#sensor_energy# #sensor_resolution# #sensor_range# #sensor_active# #type_or_particle# Sensor",
+        "#type_or_particle# Sensor",
+        "#sensor_energy# #type_or_particle# Sensor",
+        "#sensor_resolution# #type_or_particle# Sensor",
+        "#sensor_energy# #sensor_resolution# #type_or_particle# Sensor",
+        "#sensor_active# #type_or_particle# Sensor",
+        "#sensor_range# #sensor_active# #type_or_particle# Sensor"
+    ],
+
+    "sensor_affix":[
+        "Array",
+        "Net",
+        "Platform",
+        "Grid",
+        "Emitter",
+        "Relay"
+    ],
+
+    "sensor_range":[
+        "Short-Range",
+        "Medium-Range",
+        "Long-Range"
+    ],
+
+    "sensor_resolution":[
+        "High-Resolution",
+        "Low-Resolution"
+    ],
+
+    "sensor_active":[
+        "Passive",
+        "Active"
+    ],
+
+    "sensor_energy":[
+        "Low-Energy",
+        "High-Energy"
+    ],
+
+    "type_or_particle":[
+        "#sensor_type#",
+        "#particle_type#"
+    ],
+
+    "sensor_type":[
+        "Acquisiton",
+        "Atmospheric",
+        "Auditory",
+        "Broadband",
+        "Dermal",
+        "DNA Acquisition",
+        "Exographic Targeting",
+        "Field geometry",
+        "Flux Spectrometer",
+        "Frequency",
+        "Gamma Ray",
+        "Geological",
+        "Gravimetric",
+        "Gravitic",
+        "Imaging",
+        "Infrared",
+        "Internal",
+        "Interphasic",
+        "Lateral",
+        "Molecular Imaging",
+        "Multiphasic",
+        "Myographic",
+        "Navigational Realtime Relative Timespace Monitor",
+        "Navigational",
+        "Neutron Densitometer",
+        "Parametric",
+        "Positron Emission",
+        "Protowarp",
+        "Proximity",
+        "Security",
+        "Space-time",
+        "Spectrgraphic",
+        "Sub-micron",
+        "Subnucleonic",
+        "Subspace",
+        "Targeting",
+        "Thermal Imaging",
+        "Thermal Interferometry",
+        "Tomographic Imaging",
+        "Translinear",
+        "Transpectral",
+        "Transwarp",
+        "Visual",
+        "Warp Flare",
+        "Warp Shadow",
+        "Weather"
+        ],
+
+    "particle_type":[
+        "Baryon",
+        "Hadron",
+        "Chroniton",
+        "Graviton",
+        "Positron",
+        "Proton",
+        "Neutron",
+        "Electron",
+        "Tachyon",
+        "Antiproton",
+        "Magneton"
+    ],
+
+    "tricorder":[
+        "Tricorder",
+        "Tricoder #mobile_device_system#"
+    ],
+
+    "PADD":[
+        "PADD",
+        "PADD #mobile_device_system#"
+    ],
+
+    "mobile_device_system":[
+        "App Store",
+        "Apps",
+        "App Review",
+        "Accessiblity",
+        "Legacy Networking (Ethernet)",
+        "Legacy Networking (Wi-Fi)",
+        "Legacy Networking (Bluetooth)",
+        "Legacy Networking (Modulator/DemodulatorV.34/V.34fast",
+        "Legacy Networking (Modulator/Demodulator V.90)",
+        "Display Preferences",
+        "Display (Pan-Species High Dynamic Range)",
+        "Customization",
+        "Secure Boot",
+        "Trusted Platform Module (Legacy)",
+        "Trusted Platform Module",
+        "EFI (Legacy)",
+        "BIOS (Legacy)",
+        "Dongle Configurator (Thunderbolt)",
+        "I/O Ports (Legacy USB)",
+        "Mobile Device Configurator"
+    ],
+
+    "video":[
+        "Audio/Video Conferencing Protocol",
+        "Audio/Video Conferencing Protocol (Legacy #legacy_video# Compatibility)",
+        "Conference Room Display Systems",
+        "Inter-Ship Communications",
+        "Inter-Ship Communications (Legacy #legacy_video# Compatibility)",
+        "Intra-Ship Communications",
+        "Secure Video Conferencing",
+        "Secure Video Conferencing (Legacy #legacy_video# Compatibility)"
+    ],
+
+    "legacy_video":[
+        "Microsoft Teams (Earth)",
+        "Zoom (Earth)",
+        "ICQ (Earth)",
+        "FaceTime (Earth)",
+        "ActivityPub (Earth)",
+        "Matrix (Earth)",
+        "Slack (Earth)"
+    ],
+
+    "shields":[
+        "Deflector Shield Frequency Harmonics",
+        "Deflector Shield Frequency Modulation",
+        "Deflector Shields",
+        "Deflector Shields (#shield_type#)"
+    ],
+
+    "shield_type":[
+        "Auto-regenerative",
+        "Covariant",
+        "Metaphasic",
+        "Multi-spatial",
+        "Multiphasic",
+        "Regenerative",
+        "Temporal",
+        "Structural Integrity"
+    ],
+
+    "transporter":[
+        "Transporter Lock",
+        "Transporter Systems",
+        "Transporter Targeting"
+    ],
+
+    "turbolift":[
+        "Turbolift Experience",
+        "Turbolift Routing",
+        "Turbolift"
+    ],
+
+    "universal_translator":[
+        "Universal Translator (Semiotics)",
+        "Universal Translator (Temporal Compensator)",
+        "Universal Translator Profanity Filter",
+        "Universal Translator"
+
+    ],
+
+    "combadge":[
+        "Combadge Activity Sensor",
+        "Combadge Biosign Sensing",
+        "Combadge Dermal Sensor",
+        "Combadge Haptics",
+        "Combadge Microphone Array",
+        "Combadge Personalization",
+        "Combadge Secure Boot",
+        "Combadge Touch Controls",
+        "Combadge Virtual Machine",
+        "Combadge"
+    ],
+
+    "bridge":[
+        "Main Bridge #bridge_system#",
+        "Battle Bridge #bridge_system#"
+    ],
+
+    "bridge_system":[
+        "Conn",
+        "Operations Console",
+        "Bridge Security Console",
+        "Environmental Systems Console",
+        "Main Viewer",
+        "Command Staff Consoles",
+        "Sensor Console",
+        "Captain's Command Station (Left Side)",
+        "Captain's Command Station (Right Side)",
+        "First Officer's Console (Left Side)",
+        "First Officer's Console (Right Side)",
+        "Security and Tactical Console",
+        "Planetary Sciences Console",
+        "Engineering Station",
+        "Seating Controls Panel"
+    ],
+
+    "holodeck":[
+        "Holodeck",
+        "Holodeck Arch",
+        "Holodeck Environmental Systems",
+        "Holodeck Safety Systems",
+        "Holodeck Programming",
+        "Holoprogram Natural Language Interface",
+        "Holoprogram Natural Language Interface (#species#)"
+    ],
+
+    "warp":[
+        "Warp Core",
+        "Warp Core Chamber",
+        "Warp Core Chamber Intermix",
+        "Warp Field Geometry",
+        "Warp Core M/AM Ratio",
+        "Warp Core Ejection System",
+        "Warp Core Manifold",
+        "Matter Reactant Injector",
+        "Proto-Warp Core",
+        "Proto-Warp Core Chamber"
+
+    ],
+
+    "hazard":[
+        "Hazard (#hazard_type#) #mitigation_type#"
+    ],
+
+    "hazard_type":[
+        "Fire",
+        "EPS Grid Malfunction",
+        "Explosive Decompression",
+        "Holodeck Sentience Violation",
+        "Environmental Systems Failure",
+        "Atmospheric Systems",
+        "Flooding"
+    ],
+
+    "mitigation_type":[
+        "Suppression",
+        "Mitigation",
+        "Control",
+        "Remediation"
+    ],
+
+    "subthing":[
+        "Access Controls",
+        "Access Panels",
+        "Auditory Interfaces",
+        "Authentication Controls",
+        "Bypass",
+        "Cache Invalidation",
+        "Command Bypass Controls",
+        "Context-Sensitive Help",
+        "Control Panels",
+        "Cryptography Controls",
+        "Display Brightness",
+        "Experimental Holographic Interfaces",
+        "Identity and Access Management",
+        "LCARS Interface",
+        "Manual Overrides",
+        "New Feature Discovery",
+        "Notifications",
+        "NUX",
+        "#species# Onboarding Experience",
+        "Onboarding Experience",
+        "Onboarding",
+        "Pan-Species Accessibility",
+        "PCAP Interface",
+        "Preferences",
+        "Push Notifications",
+        "Safety Protocols",
+        "Settings Panel",
+        "Tactile Interfaces"
+    ]
+}

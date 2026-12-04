@@ -1,0 +1,238 @@
+{
+    "major_incident_type":[
+        "#infection_type.a# epidemic",
+        "#vacancy_reason_multiple.capitalize#",
+        "#counselor_mass#"
+    ],
+
+    "major_incident_temporary":[
+        "#mass_type# #leave_cover_temporary#",
+        "#mass_type# #leave_cover_temporary#",
+        "#mass_type# #ritual_temporary#",
+        "#mass_type# #allergy_type# allergies",
+        "#mass_type# #degree_mild# #burn_type# burns"
+    ],
+
+    "mass_type":[
+        "Mass",
+        "Large-Scale",
+        "Epidemic-Scale",
+        "Pandemic-Scale",
+        "Catastrophic"
+    ],
+
+    "temporary_reason":[
+        "#leave_cover_temporary#",
+        "#ritual_temporary#",
+        "Short-term medical leave due to #allergy_type# Allergies",
+        "Short-term medical leave due to #infection_type# Infection",
+        "Short-term medical leave due to #degree_mild# #burn_type# burns"
+    ],
+
+    "leave_cover_temporary":[
+        "Parental Leave cover",
+        "Gestational Leave cover",
+        "Sabbatical cover",
+        "Sabbatical (Archaeological) cover",
+        "Bereavement Leave cover",
+        "Mating Ritual Leave cover",
+        "Vahar'ai Leave cover",
+        "Right of Vengeance cover"
+    ],
+
+    "allergy_type":[
+        "Oak Pollen",
+        "Dust Mites",
+        "Tropical Grasses",
+        "Bromelain",
+        "Grass (#species#-native)"
+    ],
+
+    "infection_type":[
+        "Bacterial",
+        "Chamberlin Virus",
+        "Comtaxan Parasite",
+        "Cyrillian Microbe",
+        "Dinobulan Flesh-Eating Bacteria",
+        "Endoplasmic Virus",
+        "Fostossa Virus",
+        "Fungal",
+        "Mycelial",
+        "Genesis Microbe",
+        "Genetic Virus",
+        "Interspatial Parasite",
+        "Interphasic Parasite",
+        "Temporal Parasite",
+        "Klingon Augment Virus",
+        "#species# Augment Virus",
+        "Light Virus",
+        "Macrovirus",
+        "Microscopic Civilization (Non-Warp Capable)",
+        "Microscopic Civilization (Warp Capable)",
+        "Mutagenic Virus",
+        "Morphogenic Virus",
+        "Nanoprobe",
+        "Nanovirus",
+        "Omega IV Virus",
+        "#species# Amoeba",
+        "Paramecium",
+        "Quasi-#lifeform_types# microbe",
+        "Retrovirus",
+        "Rhinovirus",
+        "Subatomic Bacteria",
+        "Synthetic Pathogen",
+        "Terothka Virus",
+        "Xindi Neural Parasite",
+        "#species# Neural Parasite"
+    ],
+
+    "ritual_temporary":[
+        "Ih'tanu Cover",
+        "Fal-tor-voh Cover",
+        "Rite of Emergence Cover",
+        "Rite of Separation Cover",
+        "Rite of Tal'oth Cover",
+        "Ritual Ascension Cover",
+        "Naming Day Cover",
+        "T'Kal-in-ket Cover",
+        "T'Kal-in-ket (unsuccessful) Cover",
+        "Tokmar Cover",
+        "Vision Quest Cover",
+        "Vision Quest (unsuccessful) Cover",
+        "Kal-if-fee Cover",
+        "Koon-ut-kal-if-fee Cover"
+    ],
+
+    "vacancy_reason":[
+        "#vacancy_reason_individual#",
+        "#vacancy_reason_multiple#"
+    ],
+
+    "vacancy_reason_individual":[
+        "#injury#",
+        "retirement",
+        "bereavement leave",
+        "disappearance",
+        "illness",
+        "emergency field promotion"
+    ],
+
+    "vacancy_reason_multiple":[
+        "temporal displacement",
+        "spatial displacement",
+        "dimensional displacement",
+        "phase displacement",
+        "#ritual_permanent#",
+        "Holodeck accident",
+        "Holodeck injury",
+        "Holodeck incident",
+        "Holodeck #sports# accident",
+        "Holodeck #sports# injury",
+        "Holodeck #sports# incident",
+        "Transporter malfunction",
+        "Transporter accident",
+        "environmental systems malfunction",
+        "life support systems malfunction",
+        "inertial damper malfunction",
+        "suffocation",
+        "poisoning (#poison_type#)",
+        "infection (#infection_type#)",
+        "radiation leak",
+        "biochemical contamination",
+        "#plague_type# outbreak",
+        "Ascension"
+    ],
+
+    "plague_type":[
+        "Boranis III Plague",
+        "Botanical Plague",
+        "Bubonic Plague",
+        "Cartalian Fever",
+        "Dramia II Plague",
+        "Klingon Augment Virus",
+        "Ornaran Plague",
+        "Phyrox Plague",
+        "Plasma Plague",
+        "Rigelian Fever",
+        "Rudellian Plague",
+        "Tarellian Plague",
+        "Telurian Plague",
+        "Teplan Blight",
+        "Terrellian Plague",
+        "Tribble"
+    ],
+
+    "injury":[
+        "injury",
+        "injury (#injury_type#)",
+        "#injury_severity.capitalize# Holodeck #sports# injury"
+    ],
+
+    "injury_severity":[
+        "minor",
+        "major",
+        "severe"
+    ],
+
+    "injury_type":[
+        "abrasion",
+        "fracture",
+        "neural damage",
+        "#degree_severe# #burn_type# burns",
+        "#degree_severe# burns due to #bridge# damage"
+    ],
+
+    "burn_type":[
+        "Dilithium",
+        "Phaser",
+        "Plasma",
+        "Powder",
+        "Pulse",
+        "Radiation",
+        "Sunburn",
+        "Symbalene Blood",
+        "Transporter"
+    ],
+
+    "degree_mild":[
+        "First-degree",
+        "Second-degree"
+    ],
+
+    "degree_severe":[
+        "Third-degree"
+    ],
+
+    "poison_type":[
+        "radiation",
+        "muagto venom",
+        "borgia plant alkaloid",
+        "Felodesine chip",
+        "Veridium Six",
+        "fruit",
+        "fruit, unknown",
+        "intestinal",
+        "voraxna",
+        "food",
+        "coffee",
+        "Talaxian wormroot",
+        "Nitrogen tetroxide",
+        "Nogatch hemlock",
+        "Warp plasma toxic run-off"
+    ],
+
+    "ritual_permanent":[
+        "Ritual Suicide",
+        "Ritual Disintegration",
+        "Ritual Euthanasia",
+        "Right of Vengeance (unsucessful)",
+        "Right of Vengeance (successful)",
+        "Rite of Tal'oth (unsuccessful)",
+        "Ritual Ascension (successful)",
+        "Ritual Ascension (accidental)",
+        "Ritual Ushaan (successful)",
+        "Ritual Ushaan (unsuccessful)",
+        "Ritual Kal-if-fee (unsuccessful)"
+
+    ]
+}

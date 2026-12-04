@@ -1,0 +1,134 @@
+{
+    "#### DIFFICULTIES":[],
+
+    "difficulties_start_phrase": [
+        "But #problem_type# began from the start",
+        "From the start, #problem_type# beset them",
+        "#problem_type.capitalize# started from the beginning"
+    ],
+
+    "problem_type": [
+        "problems",
+        "difficulties",
+        "troubles",
+        "complications",
+        "mix-ups",
+        "obstacles",
+        "hurdles",
+        "setbacks",
+        "an opened can of Targs"
+    ],
+
+    "problem_phrase": [
+        "the construction #robot_labour# have #robot_labour_failure#",
+        "the #materials#-based foundation has #material_problem#",
+        "an argument erupts over the merits of #materials# as #rooms.a# accent",
+        "#protected_animal.a# moves onto the site",
+        "their #species# architect succumbs to #illness#",
+        "#interesting_objects.a# disrupts their supply of refined #materials#",
+        "an argument erupts over the merits of #materials# versus #material_including_alloy# as an accent for the #sports# annex",
+        "#interesting_objects.a# threatens to disrupt the project",
+        "their #house_type# encounters a catastrophic #particle_pulse_or_wave#",
+        "#number_middle# #structural_material# collapse, injuring #number_small# #species# volunteers",
+        "a #subspace_rift_type_thing# threatens #thing_that_is_threatened# in the entire #space_area#",
+        "an ancient #species# #structure# is unearthed",
+        "the #materials# they are using turn out to be carcinogenic",
+        "there is evidence of changeling infiltration",
+        "#shortage_type# occurs"
+    ],
+
+    "short_problem_phrase":[
+        "#person_1# #short_problem_phrase_emotion#"
+    ],
+
+    "short_problem_phrase_emotion":[
+        "pouts",
+        "sulks",
+        "mopes",
+        "is in a bad mood",
+        "is grumpy"
+    ],
+
+    "shortage_type":[
+        "#shortage.a# of #shortage_kind#"
+    ],
+
+    "shortage_kind":[
+        "#species# builders",
+        "#materials# affecting construction on #this_planet#",
+        "#integration_thing.s#",
+        "self-sealing stem bolts"
+    ],
+
+    "shortage": [
+        "shortage",
+        "#chronic_type# shortage",
+        "#onset_type# shortage"
+    ],
+
+    "onset_type":[
+        "sudden",
+        "unexpected",
+        "unforeseen",
+        "abrupt",
+        "out of the blue"
+    ],
+
+    "chronic_type": [
+        "chronic",
+        "persistent",
+        "long-term",
+        "constant",
+        "unabating"
+    ],
+
+    "thing_that_is_threatened": [
+        "disruption",
+        "travel",
+        "communication",
+        "trade",
+        "peace",
+        "spacetime",
+        "warp travel",
+        "subspace communications"
+    ],
+
+    "space_area": [
+        "system",
+        "sector",
+        "region"
+    ],
+
+    "subspace_rift_type_thing": [
+        "subspace #rift_type_thing#"
+    ],
+
+    "rift_type_thing": [
+        "rift",
+        "tear",
+        "rupture",
+        "fracture",
+        "wormhole",
+        "explosion"
+    ],
+
+    "material_problem": [
+        "gone out of phase",
+        "spontaneously degraded",
+        "developed a tachyon echo"
+    ],
+
+    "labor_problems":[],
+
+    "robot_labour": [
+        "Exocomps",
+        "synths"
+    ],
+
+    "robot_labour_failure": [
+        "revolted",
+        "broken down",
+        "dissolved",
+        "been infected with a virus"
+    ]
+}

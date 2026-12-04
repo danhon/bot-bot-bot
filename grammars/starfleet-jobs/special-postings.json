@@ -1,0 +1,184 @@
+{
+    "posting_temporal":[
+        "Now Hiring: 21st century Earth #engineering_seniority# #temporal_roles.s#\\ for Starfleet Engineering (Legacy Systems). Successful candidates will be trained in #engineering_product# systems at #shipyards#. Benefits include lifetime Federation-standard spatio-temporal post-scarcity counselling services, healthcare, housing and fulfilment of basic needs.\n\nIndividuals must consent to irrevocable temporal displacement. #hashtag#"
+    ],
+
+    "posting_sent_a_poet_story":[
+         "#species# #poet.capitalize# urgently needed to replace previous #poet# (unavailable due to #vacancy_reason#), for #ints# Federation Standard month tour to #document# #ships#'s #interesting_objects# #survey_type# in #sectors#. #event_type.capitalize# planning and #counselor_specialty# experience desirable. #hashtag# \\#TheyShouldHaveSentAPoet"
+     ],
+
+    "posting_sent_a_poet":[
+        "#[poet:#arts_jobs#]posting_sent_a_poet_story#"
+    ],
+
+    "document":[
+        "document",
+        "chronicle",
+        "log",
+        "interpret",
+        "interpret",
+        "officially document",
+        "officially record"
+    ],
+
+    "survey_type":[
+        "Cartographic Survey",
+        "Charting Expedition",
+        "Mapping Mission",
+        "Stellar Cartography Mission"
+    ],
+
+    "sports_wanted_story":[
+        "#sport# #instructor_role# with #number_experience_years# experience wanted for the #this_ship#'s #sport# #team#. The successful applicant will help #sport# #team# members #sports_preparation# #entry_in# #sectors#'s annual Holodeck #sport# #tournament_type.capitalize#. Cross-training experience with #sports# desirable. The previous #sport# #instructor_role# is unavailable due to #vacancy_reason#. #hashtag# \\#StarfleetWorkHardPlayHard"
+    ],
+
+    "team_type":[
+        "Team",
+        "Club",
+        "Squad",
+        "Crew"
+    ],
+
+    "sports_preparation":[
+        "train for",
+        "prepare for",
+        "practice for"
+    ],
+
+    "entry_in":[
+        "entry in",
+        "the quarter finals of",
+        "the semifinals of",
+        "qualifying for",
+        "the regionals of",
+        "the subsectors of",
+        "the playoffs in"
+    ],
+
+    "sports_wanted":[
+        "#[sport:#sports#][instructor_role:#instructor#][team:#team_type#][this_ship:#ships#]sports_wanted_story#"
+    ],
+
+    "tournament_type":[
+        "competition",
+        "tournament",
+        "contest",
+        "championship",
+        "event",
+        "fixture"
+    ],
+
+    "sports":[
+        "Anbo-jyutsu",
+        "B'aht Qul",
+        "Baccarat",
+        "Barokie",
+        "Baseball",
+        "Basketball",
+        "Bat'leth",
+        "Bear-baiting",
+        "Billiards",
+        "Bingo",
+        "Blackjack",
+        "Boxing",
+        "Caber Toss",
+        "Calisthenics",
+        "Cardassian Pinochle",
+        "Chess",
+        "Dabo",
+        "Darts",
+        "Dom-jot",
+        "Double-jack",
+        "Durotta",
+        "Fencing",
+        "Football (Earth American)",
+        "Football (Earth Soccer)",
+        "Gin Rummy",
+        "Go",
+        "Golf",
+        "Gymnastics",
+        "Hide and Seek",
+        "Hockey",
+        "Hopscotch",
+        "Horseback Riding",
+        "Hoverball",
+        "Hydrosailing",
+        "Ion Surfing",
+        "Jokarian Chess",
+        "Juro Counterpunch",
+        "Kadis-kot",
+        "Kal-toh",
+        "Kalevian Montar",
+        "Karo-net",
+        "Kayaking",
+        "Kotra",
+        "Ktarian Game",
+        "Laser Duel",
+        "Light Cube Table",
+        "Orbital Skydiving",
+        "Parrises Squares",
+        "Poker",
+        "Pool",
+        "Prayko",
+        "Qa'vak",
+        "Racquetball",
+        "Skydiving",
+        "Springball",
+        "Tennis",
+        "Terrace",
+        "Three-Dimensional Chess",
+        "Tongo",
+        "Velocity",
+        "Vulcan Chess",
+        "Water Polo",
+        "Yoga"
+    ],
+
+    "instructor":[
+        "#instructor_type#"
+    ],
+
+    "instructor_type":[
+        "Coach",
+        "Instructor",
+        "Captain"
+    ],
+
+    "instructor_seniority":[
+        "Junior",
+        "Assistant",
+        "Senior",
+        "Chief"
+    ],
+
+    "multiple_postings":[
+        "#[this_location:#ship_or_shipyard#]multiple_postings_story#"
+    ],
+
+    "multiple_postings_story":[
+        "Multiple #immediate_type# open positions (#multiple_postings_specifically#) at #this_location# #as_a_result# #major_incident_type#. #wanted_to_apply#",
+        "Multiple temporary open positions at #this_location# #as_a_result# #major_incident_temporary#. #wanted_to_apply#",
+        "#major_incident_type.capitalize# at #this_location# #has_led_to# multiple #immediate_type# open positions, #multiple_postings_specifically#. #wanted_to_apply#"
+    ],
+
+    "as_a_result":[
+        "caused by",
+        "as a result of",
+        "due to"
+    ],
+
+    "has_led_to":[
+        "has led to",
+        "has caused",
+        "has resulted in"
+    ],
+
+    "multiple_postings_specifically":[
+        "with urgent need for #engineering_jobs.a#",
+        "with urgent need for #engineering_jobs.s#",
+        "with urgent need for Counselors",
+        "with urgent need for a Counselor (#rank#)",
+        "with urgent need for #arts_jobs.a#",
+        "with urgent need for #arts_jobs.s#"
+    ]
+}

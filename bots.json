@@ -1,7 +1,23 @@
 {
   "starfleet-jobs": {
     "directory": "grammars",
-    "grammar_json": "starfleetjobs.json"
+    "grammar_json": "starfleetjobs.json",
+    "corpora": {
+      "corpora_files": [
+        "starfleet-jobs/postings.json",
+        "starfleet-jobs/special-postings.json",
+        "starfleet-jobs/engineering-and-research.json",
+        "starfleet-jobs/equipment.json",
+        "starfleet-jobs/counseling.json",
+        "starfleet-jobs/arts-and-events.json",
+        "starfleet-jobs/vacancy-reasons.json",
+        "starfleet-jobs/sectors-and-surveys.json",
+        "starfleet-jobs/duty-stations.json",
+        "starfleet-jobs/personnel.json",
+        "starfleet-jobs/application-codes.json",
+        "starfleet-jobs/legacy.json"
+      ]
+    }
   },
   "grand-designs": {
     "directory": "grammars/startrek-gd",
@@ -9,6 +25,8 @@
     "threaded": true,
     "corpora": {
       "corpora_files": [
+        "construction.json",
+        "setbacks.json",
         "corpora_numbers.json",
         "corpora_startrek_medical.json",
         "corpora_startrek_names.json",

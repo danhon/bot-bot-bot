@@ -1,5 +1,7 @@
 FROM nginx:1.30-alpine
 
+RUN apk upgrade --no-cache
+
 COPY --chmod=644 nginx.conf /etc/nginx/conf.d/default.conf
 COPY --chmod=644 public/index.html public/styles.css public/catalog.js public/recommender.js /usr/share/nginx/html/
 

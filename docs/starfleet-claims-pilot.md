@@ -68,6 +68,11 @@ which the subscriber profile view showed no job label. Each command
 got exactly one direct reply, about one to one and a half seconds
 after its Jetstream event.
 
+A separate Jetstream connection resumed at the completed removal's
+cursor and received the same event again. Ingesting it into a snapshot
+of the pilot inbox preserved its sent status and reply URI. The live
+listener and worker stayed running throughout this replay check.
+
 ## Offline verification
 
 Run the tests with an isolated checkout and synthetic records.

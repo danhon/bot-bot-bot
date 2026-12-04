@@ -11,7 +11,7 @@ from urllib.parse import urlencode, urlsplit
 
 from atproto_post import AmbiguousWriteError, BlueskyError, PostRef, RateLimitedError
 
-from utils.bluesky import HASHTAG, fits_post
+from utils.post_text import fits_post, strip_hashtags
 from utils.tracery import render
 
 
@@ -136,10 +136,6 @@ def read_assignment_policy(path: Path) -> tuple[dict[str, str], dict[str, str]]:
 
 def read_job_policy(path: Path) -> dict[str, str]:
     return read_assignment_policy(path)[0]
-
-
-def strip_hashtags(text: str) -> str:
-    return HASHTAG.sub("", text).replace("#", "").strip()
 
 
 def suggestion(config: Path) -> str:

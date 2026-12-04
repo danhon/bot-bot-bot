@@ -37,6 +37,7 @@ function announce(message = "") {
 
 function updateUrl() {
   const params = new URLSearchParams({view: active});
+  if (grammar.project !== grammar.default_project) params.set("project", grammar.project);
   if (active === "source") params.set("rule", sourceName);
   if (current) {
     params.set("seed", current.seed);
@@ -90,11 +91,13 @@ function syncReviewControls() {
 }
 
 function lengthLabel(size, fits) {
-  return fits || size > 300 ? `${size} / 300` : `${size} / 300 · over byte limit`;
+  const {limit, unit} = grammar.policy;
+  if (!limit) return `${size} ${unit}`;
+  return fits || size > limit ? `${size} / ${limit}` : `${size} / ${limit} · over byte limit`;
 }
 
 function formatName(key) {
-  return grammar.formats[key] || "Other vacancy";
+  return grammar.formats[key] || (Object.keys(grammar.formats).length ? "Other draft" : "All drafts");
 }
 
 function renderDraft(draft) {
@@ -104,10 +107,19 @@ function renderDraft(draft) {
   fitOnly.checked = draft.fit_only;
   byId("draft-format").textContent = formatName(draft.format);
   byId("vacancy-text").textContent = draft.text;
-  byId("fit-status").textContent = draft.fits ? "Fits Bluesky" : "Over limit";
+  byId("vacancy-text").hidden = grammar.threaded;
+  byId("draft-parts").hidden = !grammar.threaded;
+  if (grammar.threaded) {
+    byId("draft-parts").replaceChildren(...draft.parts.map((part, index) => {
+      const item = element("li");
+      item.append(element("p", part), element("small", lengthLabel(draft.part_lengths[index], true)));
+      return item;
+    }));
+  }
+  byId("fit-status").textContent = draft.fits ? `Fits ${grammar.policy.target}` : "Over limit";
   byId("fit-status").classList.toggle("over", !draft.fits);
-  byId("draft-length").textContent = lengthLabel(draft.length, draft.fits);
-  byId("reply-length").textContent = lengthLabel(draft.reply_length, draft.reply_fits);
+  byId("draft-length").textContent = lengthLabel(draft.longest_part, draft.fits);
+  if (grammar.policy.reply) byId("reply-length").textContent = lengthLabel(draft.reply_length, draft.reply_fits);
   byId("draw-count").textContent = draft.attempts;
   selectedNodeButton = null;
   const root = buildTree(draft.tree, 0);
@@ -123,9 +135,9 @@ async function getDraft(choice, revisit = null) {
   if (busy) return;
   busy = true;
   syncReviewControls();
-  announce("Drawing from the Starfleet grammar…");
+  announce("Drawing from the grammar…");
   try {
-    const query = new URLSearchParams(choice).toString();
+    const query = new URLSearchParams({...choice, project: grammar.project}).toString();
     let draft = cached.get(query);
     if (!draft) {
       draft = await getJSON(`/api/draft?${query}`);
@@ -192,7 +204,7 @@ function buildTree(node, depth) {
 
 function highlight(text) {
   const fragment = document.createDocumentFragment();
-  const tokens = /(?<key>^\s*"[^"]+"\s*(?=:))|(?<comment>^\s*\/\/.*)|(?<escape>\\+#|\\n)|(?<action>\[[A-Za-z_]\w*:|\])|(?<tag>#[A-Za-z_]\w*(?:\.[\w()]+)*#|#(?=\[)|(?<=\])\w+#)/g;
+  const tokens = /(?<key>^\s*(?:"[^"]+"|'[^']+'|[\w$]+)\s*(?=:))|(?<comment>^\s*\/\/.*)|(?<escape>\\+#|\\n)|(?<action>\[[A-Za-z_]\w*:|\])|(?<tag>#[A-Za-z_]\w*(?:\.[\w()]+)*#|#(?=\[)|(?<=\])\w+#)/g;
   let end = 0;
   for (const match of text.matchAll(tokens)) {
     const type = Object.keys(match.groups).find(group => match.groups[group] !== undefined);
@@ -208,7 +220,7 @@ function sourceFor(name, selectedTemplate) {
   if (!entry) return;
   sourceName = name;
   byId("rules").value = name;
-  byId("source-title").textContent = `starfleetjobs.json · line ${entry.line} · ${entry.choices.length} choices`;
+  byId("source-title").textContent = `${entry.file} · line ${entry.line} · ${entry.choices.length} choices`;
   const match = selectedTemplate === undefined ? null : JSON.stringify(selectedTemplate);
   const lines = entry.source.split("\n").map((line, index) => {
     const block = element("span", undefined, "line");
@@ -245,9 +257,9 @@ function openRule(name, template) {
 }
 
 function renderLint() {
-  const headings = {error: "In the scheduled grammar", dormant: "In dormant rules", weight: "Repeated choices", unused: "Outside the scheduled origin"};
+  const headings = {error: "In reachable rules", dormant: "In dormant rules", weight: "Repeated choices", unused: "Outside the entry rule"};
   const issues = grammar.lint.filter(item => item.kind === "error").length;
-  byId("lint-overview").textContent = issues ? `${issues} findings during scheduled generation.` : "No missing rules or invalid modifiers found in the scheduled paths.";
+  byId("lint-overview").textContent = issues ? `${issues} findings in reachable rules.` : "No errors found in reachable rules.";
   for (const [kind, title] of Object.entries(headings)) {
     const items = grammar.lint.filter(item => item.kind === kind);
     if (items.length === 0) continue;
@@ -276,19 +288,28 @@ function renderReport() {
   const report = grammar.report;
   const percent = (count, total) => total ? `${Math.round(100 * count / total)}%` : "—";
   const number = value => value.toLocaleString("en-US");
-  byId("report-method").textContent = `${number(report.draws)} first draws from the scheduled grammar · seed ${report.seed} · 300 graphemes per post`;
-  byId("report-summary").append(
-    metric("Scheduled drafts that fit", `${percent(report.fits, report.draws)} · ${number(report.fits)}`),
-    metric("Replies that fit without hashtags", `${percent(report.reply_fits, report.draws)} · ${number(report.reply_fits)}`),
-    metric("Formats with zero fits", report.rows.filter(row => row.draws && !row.fits).length)
-  );
+  const {limit, unit, reply} = grammar.policy;
+  const basis = grammar.threaded ? "longest part of each draft" : "entire draft";
+  const limitText = limit ? ` · ${limit} ${unit} per post` : ` · ${unit}`;
+  byId("report-method").textContent = `${number(report.draws)} first draws · seed ${report.seed}${limitText} · ${basis}`;
+  byId("report-note").textContent = report.error || (reply
+    ? "Scheduled drafts include hashtags. Reply lengths omit them. Select a format to generate an example."
+    : "Select a format to generate an example.");
+  byId("scheduled-column").hidden = !limit;
+  byId("reply-column").hidden = !reply;
+  if (limit) {
+    byId("report-summary").append(metric("Drafts that fit", `${percent(report.fits, report.draws)} · ${number(report.fits)}`));
+    if (reply) byId("report-summary").append(
+      metric("Replies that fit without hashtags", `${percent(report.reply_fits, report.draws)} · ${number(report.reply_fits)}`));
+    byId("report-summary").append(metric("Formats with zero fits", report.rows.filter(row => row.draws && !row.fits).length));
+  }
   for (const row of report.rows) {
     const tr = element("tr");
     const name = element("td");
     name.append(action(formatName(row.format), () => {
       fitOnly.checked = false;
       showView("draft");
-      generate(row.format);
+      generate(Object.hasOwn(grammar.formats, row.format) ? row.format : "auto");
     }));
     const ratio = percent(row.fits, row.draws);
     const track = element("span", undefined, "bar");
@@ -300,9 +321,10 @@ function renderReport() {
     display.append(track, element("span", `${ratio} · ${number(row.fits)}`, row.fits ? "" : "over"));
     const fitCell = element("td");
     fitCell.append(display);
-    tr.append(name, element("td", number(row.draws)), fitCell,
-      element("td", `${percent(row.reply_fits, row.draws)} · ${number(row.reply_fits)}`),
-      ...[row.min, row.median, row.p95].map(value => element("td", value ?? "—")));
+    tr.append(name, element("td", number(row.draws)));
+    if (limit) tr.append(fitCell);
+    if (reply) tr.append(element("td", `${percent(row.reply_fits, row.draws)} · ${number(row.reply_fits)}`));
+    tr.append(...[row.min, row.median, row.p95].map(value => element("td", value ?? "—")));
     byId("report-rows").append(tr);
   }
 }
@@ -336,11 +358,11 @@ function renderReviews() {
 }
 
 function exportReview() {
-  const result = new Blob([JSON.stringify({revision: grammar.revision, drafts: Object.values(reviews)}, null, 2)], {type: "application/json"});
+  const result = new Blob([JSON.stringify({project: grammar.project, revision: grammar.revision, drafts: Object.values(reviews)}, null, 2)], {type: "application/json"});
   const url = URL.createObjectURL(result);
   const link = element("a");
   link.href = url;
-  link.download = "starfleet-grammar-review.json";
+  link.download = `${grammar.presentation.review_namespace || grammar.project}-grammar-review.json`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -380,8 +402,33 @@ function bindControls() {
 
 async function boot() {
   try {
-    grammar = await getJSON("/api/grammar");
-    storageKey = `starfleet-workbench-${grammar.revision}`;
+    grammar = await getJSON(`/api/grammar?${new URLSearchParams({project: start.get("project") || ""})}`);
+    storageKey = `${grammar.presentation.review_namespace || grammar.project}-workbench-${grammar.revision}`;
+    document.title = `Grammar workbench · ${grammar.title}`;
+    byId("project-title").textContent = grammar.title;
+    if (grammar.presentation.rule_example) byId("rule-search").placeholder = `e.g. ${grammar.presentation.rule_example}`;
+    byId("project-field").hidden = Object.keys(grammar.projects).length < 2;
+    const project = byId("project");
+    for (const [id, title] of Object.entries(grammar.projects)) project.append(new Option(title, id));
+    project.value = grammar.project;
+    project.addEventListener("change", () => {
+      location.search = new URLSearchParams({view: active, project: project.value});
+    });
+    if (grammar.project !== grammar.default_project) {
+      for (const link of document.querySelectorAll("[data-project-link]")) {
+        const url = new URL(link.href);
+        url.searchParams.set("project", grammar.project);
+        link.href = url;
+      }
+    }
+    byId("format-field").hidden = Object.keys(grammar.formats).length === 0;
+    const noun = grammar.presentation.draft_name || "draft";
+    byId("draft-title").textContent = grammar.threaded ? "Thread draft" : noun[0].toUpperCase() + noun.slice(1);
+    byId("draft-length-label").textContent = grammar.threaded ? "Longest part" : grammar.policy.limit ? "Scheduled post" : "Length";
+    byId("fit-field").hidden = !grammar.policy.limit;
+    byId("fit-status").hidden = !grammar.policy.limit;
+    if (grammar.threaded) byId("fit-caption").textContent = "Try to fit every part";
+    byId("reply-metric").hidden = !grammar.policy.reply;
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));
       trail = saved?.trail || [];
@@ -406,7 +453,7 @@ async function boot() {
     } else if (trail[position]) {
       await getDraft(trail[position].settings, position);
     } else {
-      await getDraft({seed: grammar.report.seed, format: "auto", fit: 1});
+      await getDraft({seed: grammar.report.seed, format: "auto", fit: grammar.policy.limit ? 1 : 0});
     }
   } catch (error) {
     announce(error.message);

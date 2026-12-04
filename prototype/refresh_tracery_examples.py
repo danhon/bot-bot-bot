@@ -5,14 +5,20 @@ import json
 from pathlib import Path
 import random
 import re
+import sys
 
-import pyjson5
 import tracery
 from atproto_post.text import graphemes
 from tracery.modifiers import base_english
 
-
 HERE = Path(__file__).resolve().parent
+if not __package__:
+    # Direct script invocation starts with only prototype/ on the import path.
+    sys.path.insert(0, str(HERE.parent))
+
+from tracery_workbench.compiler import load_config
+
+
 RANKS = {
     "ens": ("Ensign", "Ens."),
     "ltjg": ("Lieutenant Junior Grade", "Lt. JG"),
@@ -33,7 +39,7 @@ def sample_vacancy(rules, posting):
 
 
 def main(label_policies=False):
-    rules = pyjson5.decode((HERE.parent / "grammars" / "starfleetjobs.json").read_text(encoding="utf-8"))
+    rules = load_config(HERE.parent / "bots.json", "starfleet-jobs", keep_sources=False).rules
     rank_names = {code: name for code, (name, _) in RANKS.items()}
     rank_labels = {code: abbreviation for code, (_, abbreviation) in RANKS.items()}
     if not set(rank_names.values()) <= set(rules["rank"]):

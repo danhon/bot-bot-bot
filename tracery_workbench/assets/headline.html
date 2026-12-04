@@ -4,24 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Headline assembly · Starfleet Jobs</title>
+  <title>Headline assembly</title>
   <link rel="stylesheet" href="/headline.css">
   <script src="/headline.js" defer></script>
 </head>
 <body>
   <header class="masthead shell">
     <div class="masthead-line">
-      <a class="brand" href="/">Starfleet Jobs</a>
-      <a class="workbench" href="/">Grammar workbench <span aria-hidden="true">↗</span></a>
+      <a class="brand" id="project-title" href="/" data-project-link>Tracery</a>
+      <a class="workbench" href="/" data-project-link>Grammar workbench <span aria-hidden="true">↗</span></a>
     </div>
     <div class="introduction">
       <h1>Headline<br class="mobile-break"> assembly<span>.</span></h1>
-      <p>Watch a real vacancy take shape, one grammar choice at a time.</p>
+      <p>Watch a draft take shape, one grammar choice at a time.</p>
     </div>
   </header>
   <main class="shell">
+    <label id="project-field" class="project-field" hidden>Grammar <select id="project"></select></label>
     <form id="draw-form" class="draw-form">
-      <label for="format">Vacancy format
+      <label for="format" id="format-field">Format
         <select id="format" name="format" disabled><option value="auto">Scheduled mix</option></select>
       </label>
       <label for="seed">Seed
@@ -30,7 +31,7 @@
       <button class="subtle" id="use-seed" type="submit" disabled>Use seed</button>
       <button class="action" id="new-draw" type="button" disabled>New draft <span aria-hidden="true">↗</span></button>
     </form>
-    <p id="alert" role="status" class="alert">Loading the Starfleet grammar…</p>
+    <p id="alert" role="status" class="alert">Loading the grammar…</p>
 
     <section id="replay" aria-label="Headline replay" hidden>
       <div class="mode-switch" role="group" aria-label="How to assemble the headline">
@@ -52,12 +53,12 @@
           <header class="panel-head">
             <div>
               <p class="label" id="draft-format"></p>
-              <h2 id="assembly-heading">Vacancy in progress</h2>
+            <h2 id="assembly-heading">Draft in progress</h2>
             </div>
             <span id="draft-length" class="measure"></span>
           </header>
           <div id="choice-reel" class="choice-reel" aria-hidden="true" hidden></div>
-          <div id="draft-text" class="draft-text" aria-label="Vacancy text"></div>
+          <div id="draft-text" class="draft-text" aria-label="Draft text"></div>
           <div class="signal" aria-hidden="true"><span id="signal-bar"></span></div>
           <section class="variables" id="binds" aria-label="Saved values" hidden>
             <h3>Saved values</h3>
@@ -88,7 +89,7 @@
           <button type="button" id="tree-back">Back</button>
         </header>
         <label class="tree-search">Find a rule or value
-          <input type="search" id="tree-search" placeholder="e.g. Starbase 234">
+          <input type="search" id="tree-search">
         </label>
         <p class="tree-muted" id="tree-search-status" role="status" hidden></p>
         <ul class="tree-results" id="tree-results" aria-label="Matching rules" hidden></ul>

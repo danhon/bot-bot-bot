@@ -69,6 +69,9 @@ h1 span { color: var(--accent); }
 .introduction p { margin-top: .92rem; color: var(--quiet); font-size: clamp(1rem, 2vw, 1.16rem); }
 .mobile-break { display: none; }
 main { padding-bottom: 2.5rem; }
+.project-field { display: block; max-width: 24rem; color: var(--quiet); font-size: .85rem; margin: 0 0 .75rem; }
+.project-field select { display: block; width: 100%; margin-top: .27rem; padding: .5rem; }
+.trace button.action { color: var(--bound); background: var(--deep); border-color: var(--edge); }
 #replay { display: grid; gap: .72rem; }
 .draw-form {
   display: grid;

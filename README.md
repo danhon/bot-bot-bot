@@ -96,15 +96,33 @@ The [Starfleet Jobs pilot guide](docs/starfleet-claims-pilot.md) covers the
 allowlisted mention listener, private label writer, offline dry run and live
 activation prerequisites.
 
-## Starfleet grammar workbench
+## Tracery grammar workbench
 
 Run the private preview with `uv run --locked python -m prototype.starfleet_workbench`
 and open `http://127.0.0.1:38480`. Use `--bind` with the host's Tailscale IPv4
-address to review it from another device. The workbench loads the Starfleet
-grammar and gives you seeded drafts, an expansion tree, highlighted source and
-lint findings, and a per-format length report. It uses no account credentials.
+address to review it from another device. The bundled launcher reads `bots.json`
+and offers both Starfleet Jobs and Grand Designs in the grammar selector. Use
+`--project grand-designs` to open Grand Designs by default. The workbench shows
+seeded drafts, an expansion tree, highlighted source with file and line locations,
+lint findings, and a length report. Threaded drafts show their individual parts
+and the report measures each draft's longest part. It uses no account credentials.
 Accept and Reject save decisions in the current browser, where they can be
 reopened or exported.
+
+The standalone workbench accepts any explicitly selected grammar or a JSON5
+manifest in the same format as `bots.json`. The package and its browser assets
+can run from another directory with just `pyjson5` and `tracery` installed.
+The bot launcher adds the Starfleet format filters and Bluesky text limits.
+
+```sh
+uv run --no-project --with 'pyjson5>=1.6.7' --with 'tracery==0.1.1' \
+  python -m tracery_workbench --grammar /path/to/grammar.json5
+```
+
+Use `--threaded` if the standalone grammar puts each thread part on its own
+line, or pass `--config /path/to/bots.json5` to load multiple grammars with
+their configured corpora and thread settings. For a separate checkout, copy
+the `tracery_workbench/` package and run the command from its parent directory.
 
 The **Headline animation** view plays back a vacancy as Tracery fills its
 template, resolves bindings, and narrows each branch to the chosen wording.

@@ -2,7 +2,7 @@ from pathlib import Path
 import random
 import unittest
 
-from prototype.starfleet_workbench import Workbench
+from prototype.starfleet_workbench import projects
 from utils.bluesky import fits_post
 from utils.tracery import render
 
@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class WorkbenchTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.workbench = Workbench(ROOT / "grammars" / "starfleetjobs.json")
+        cls.workbench = projects(ROOT / "bots.json")["starfleet-jobs"]
 
     def test_unfiltered_draft_matches_the_bot_and_restores_random_state(self):
         state = random.getstate()

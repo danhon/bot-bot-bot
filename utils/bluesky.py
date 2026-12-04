@@ -2,17 +2,17 @@
 
 from dataclasses import dataclass, field
 import os
-import re
 from urllib.parse import urlsplit
 
-from atproto_post.text import byte_index, fits, graphemes, links_in
+from atproto_post.text import byte_index, graphemes, links_in
+
+from utils.post_text import HASHTAG, fits_post
 
 
 BOT_ENV = {
     "starfleet-jobs": "STARFLEET_JOBS",
     "grand-designs": "GRAND_DESIGNS",
 }
-HASHTAG = re.compile(r"(?<![\w@#])#(\w+)(?![\w-]|\.\w)")
 
 
 class AccountError(Exception):
@@ -47,10 +47,6 @@ def get_account(bot_id: str, *, require_did: bool) -> Account:
     if not valid_pds:
         raise AccountError(f"{prefix}_PDS must be an HTTPS origin")
     return Account(handle, app_password, pds, did)
-
-
-def fits_post(text: str) -> bool:
-    return fits(text) and len(text.encode("utf-8")) <= 3000
 
 
 def post_facets(text: str) -> list[dict]:

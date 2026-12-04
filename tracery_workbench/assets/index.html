@@ -3,35 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Grammar workbench · Starfleet Jobs</title>
+  <title>Grammar workbench</title>
   <link rel="stylesheet" href="/workbench.css">
   <script src="/workbench.js" defer></script>
 </head>
 <body>
   <header class="masthead">
     <div class="wrap heading">
-      <p class="brand">Starfleet Jobs</p>
+      <p class="brand" id="project-title">Tracery</p>
       <h1>Grammar workbench</h1>
-      <p class="intro">Generate a vacancy, follow its rules, and see what fits on Bluesky.</p>
+      <p class="intro">Generate a draft and follow its grammar rules.</p>
     </div>
   </header>
   <main class="wrap">
+    <label id="project-field" class="project-field" hidden>Grammar <select id="project"></select></label>
     <nav class="nav" aria-label="Workbench views">
       <button type="button" data-view="draft" aria-pressed="true">Draft lab</button>
       <button type="button" data-view="report" aria-pressed="false">Length report</button>
       <button type="button" data-view="source" aria-pressed="false">Source &amp; lint</button>
       <button type="button" data-view="review" aria-pressed="false">Reviewed <span id="review-count">0</span></button>
-      <a href="/headline/">Headline animation</a>
-      <a href="/headline/?mode=madlib">Play Mad Libs</a>
-      <a href="/headline/?mode=tree">Explore the tree</a>
+      <a href="/headline/" data-project-link>Headline animation</a>
+      <a href="/headline/?mode=madlib" data-project-link>Play Mad Libs</a>
+      <a href="/headline/?mode=tree" data-project-link>Explore the tree</a>
     </nav>
-    <p id="notice" class="notice" role="status">Loading the Starfleet grammar…</p>
+    <p id="notice" class="notice" role="status">Loading the grammar…</p>
 
     <section id="draft-view" aria-label="Draft lab" hidden>
       <form id="draft-form" class="panel toolbar">
-        <label>Format<select id="format" name="format"></select></label>
+        <label id="format-field">Format<select id="format" name="format"></select></label>
         <label>Seed<input id="seed" name="seed" type="number" min="0" max="4294967295" step="1" required></label>
-        <label class="check"><input id="fit-only" type="checkbox"> Try to fit a single post</label>
+        <label class="check" id="fit-field"><input id="fit-only" type="checkbox"> <span id="fit-caption">Try to fit a single post</span></label>
         <div class="actions">
           <button type="submit">Run seed</button>
           <button type="button" class="primary" id="generate">Generate another</button>
@@ -40,16 +41,17 @@
       <div class="draft-grid">
         <div class="panel">
           <div class="section-title">
-            <h2>Vacancy</h2>
+            <h2 id="draft-title">Draft</h2>
             <span id="fit-status" class="status"></span>
           </div>
           <div class="vacancy">
             <p class="quiet" id="draft-format"></p>
             <p id="vacancy-text"></p>
+            <ol id="draft-parts" class="draft-parts" hidden></ol>
           </div>
           <dl class="metrics">
-            <div><dt>Scheduled post</dt><dd id="draft-length"></dd></div>
-            <div><dt>Reply, without hashtags</dt><dd id="reply-length"></dd></div>
+            <div><dt id="draft-length-label">Length</dt><dd id="draft-length"></dd></div>
+            <div id="reply-metric"><dt>Reply, without hashtags</dt><dd id="reply-length"></dd></div>
             <div><dt>Draws</dt><dd id="draw-count"></dd></div>
           </dl>
           <div class="review-actions">
@@ -91,12 +93,12 @@
         <dl class="metrics report-metrics" id="report-summary"></dl>
         <div class="table-wrap" tabindex="0" aria-label="Per-format length report">
           <table>
-            <thead><tr><th scope="col">Format</th><th scope="col">Draws</th><th scope="col">Scheduled fit</th>
-              <th scope="col">Reply fit</th><th scope="col">Shortest</th><th scope="col">Median</th><th scope="col">95th percentile</th></tr></thead>
+            <thead><tr><th scope="col">Format</th><th scope="col">Draws</th><th id="scheduled-column" scope="col">Drafts that fit</th>
+              <th id="reply-column" scope="col">Reply fit</th><th scope="col">Shortest</th><th scope="col">Median</th><th scope="col">95th percentile</th></tr></thead>
             <tbody id="report-rows"></tbody>
           </table>
         </div>
-        <p class="quiet fine">Scheduled drafts include hashtags. Reply lengths omit them. Select a format to generate an example.</p>
+        <p class="quiet fine" id="report-note"></p>
       </div>
     </section>
 
@@ -104,7 +106,7 @@
       <div class="source-grid">
         <div class="panel source-panel">
           <div class="section-title"><h2>Grammar source</h2><span class="quiet" id="rule-count"></span></div>
-          <label class="search-label">Find a rule<input id="rule-search" type="search" placeholder="e.g. ships"></label>
+          <label class="search-label">Find a rule<input id="rule-search" type="search"></label>
           <div class="source-tools">
             <select id="rules" size="7" aria-label="Grammar rules"></select>
             <div class="code-pane">

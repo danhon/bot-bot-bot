@@ -2,7 +2,6 @@ const element = id => document.getElementById(id);
 const parameters = new URLSearchParams(location.search);
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const MAX_SEED = 2 ** 32 - 1;
-const DEFAULT_FORMAT = "multiple_postings";
 const DEFAULT_SEED = 8;
 const DEFER_MS = 470;
 
@@ -127,7 +126,7 @@ function replayModel(tree) {
     let firstRule = 0;
     if (node.kind === "rule") {
       for (const child of node.children) {
-        if (child.kind !== "binding") break;
+        if (child.kind === "rule") break;
         item.children.push(trace(child, item));
         firstRule += 1;
       }
@@ -219,13 +218,6 @@ function frontier(node, step, placeholder = `#${node.name}#`) {
   return pieces;
 }
 
-const slotLabels = {
-  this_location: "duty station", this_ship: "ship", wanted_type: "deployment notice",
-  wanted_to_apply: "application instructions", wanted_to_apply_arts: "application instructions",
-  vacancy_type: "vacancy type", engineering_product: "equipment", arts_jobs: "arts role",
-  has_led_to: "cause", multiple_postings_specifically: "urgent role",
-};
-
 function resetManual() {
   manual = {opened: new Set(), filled: new Set(), saved: new Set(), last: null};
   let node = model.top;
@@ -264,6 +256,7 @@ function manualParts(node) {
 
 function manualButton(node, index) {
   const open = controls.subrules.checked && node.parts.some(part => part.node?.output.trim());
+  const slotLabels = grammar.presentation.slot_labels || {};
   const label = Object.hasOwn(slotLabels, node.name) ? slotLabels[node.name] : node.name.replaceAll("_", " ");
   const button = document.createElement("button");
   button.type = "button";
@@ -294,7 +287,7 @@ function manualButton(node, index) {
 }
 
 function treeKind(node) {
-  return {binding: "Saved value", reuse: "Reused value", rule: "Rule"}[node.visual];
+  return {binding: "Saved value", reuse: "Reused value", action: "Action", rule: "Rule"}[node.visual];
 }
 
 function navigateTree(node) {
@@ -369,7 +362,7 @@ function renderTree() {
     divider.setAttribute("aria-hidden", "true");
     return [treeBreadcrumb(parent), divider];
   }), current);
-  element("tree-format").textContent = grammar.formats[draft.format] || draft.format;
+  element("tree-format").textContent = grammar.formats[draft.format] || grammar.title;
   element("tree-kind").textContent = treeKind(node);
   element("tree-rule").textContent = `#${node.name}#`;
   element("tree-preview").textContent = compactTreeValue(node, 240);
@@ -399,7 +392,7 @@ function renderTree() {
       `Go to ${item.name} in ${item.parent.name}`)));
     related.append(heading, list);
   }
-  updateInspector({kind: node.reuse ? "reuse" : node.kind === "binding" ? "store" : "rule", item: node}, true);
+  updateInspector({kind: node.reuse ? "reuse" : node.kind === "binding" ? "store" : node.kind, item: node}, true);
   updateLocation();
 }
 
@@ -407,8 +400,8 @@ function renderManual() {
   const parts = manualParts(model.top);
   const count = parts.filter(part => part.slot).length;
   const complete = count === 0;
-  display.heading.textContent = complete ? "Assembled vacancy" : "Fill in the vacancy";
-  display.length.textContent = complete ? `${draft.length} / 300 · ${draft.fits ? "Fits" : "Over limit"}` : "";
+  display.heading.textContent = complete ? `Assembled ${draftWord()}` : `Fill in the ${draftWord()}`;
+  display.length.textContent = complete ? draftLength() : "";
   display.length.classList.toggle("over", complete && !draft.fits);
 
   if (complete) {
@@ -457,8 +450,9 @@ function updateBindings(saved, active) {
 function updateDraft(event) {
   const finished = event.kind === "finished";
   const pieces = finished ? [{text: draft.text}] : frontier(model.top, frame);
-  display.heading.textContent = finished ? "Assembled vacancy" : "Vacancy in progress";
-  display.length.textContent = finished ? `${draft.length} / 300 · ${draft.fits ? "Fits" : "Over limit"}` : "";
+  const noun = draftWord();
+  display.heading.textContent = finished ? `Assembled ${noun}` : `${noun[0].toUpperCase()}${noun.slice(1)} in progress`;
+  display.length.textContent = finished ? draftLength() : "";
   display.length.classList.toggle("over", finished && !draft.fits);
   display.text.replaceChildren(...pieces.map(part => {
     if (!part.slot && (!part.owner || part.owner !== event.item)) return document.createTextNode(part.text);
@@ -473,6 +467,18 @@ function updateDraft(event) {
   }));
   updateBindings(model.saved.filter(item => item.store <= frame), event.item);
   display.signal.style.width = `${frame / model.last * 100}%`;
+}
+
+function draftWord() {
+  return grammar.presentation.draft_name || "draft";
+}
+
+function draftLength() {
+  const {limit, unit} = grammar.policy;
+  const count = grammar.threaded ? `${draft.parts.length} parts · ` : "";
+  const measure = limit ? `${draft.longest_part} / ${limit} · ${draft.fits ? "Fits" : "Over limit"}` :
+    `${draft.longest_part} ${unit}`;
+  return count + measure;
 }
 
 function createTrace(items) {
@@ -538,6 +544,7 @@ function updateInspector(event, showExpanded = false) {
     ready: "Entry rule",
     rule: "Rule selected",
     binding: "Resolving a saved value",
+    action: "Action executed",
     store: "Value saved",
     reuse: "Saved value reused",
     finished: "Draft complete",
@@ -555,7 +562,7 @@ function updateInspector(event, showExpanded = false) {
   const entry = item ? grammar.source[item.name] : null;
   const notes = [];
   if (entry) {
-    notes.push(`starfleetjobs.json · line ${entry.line}`);
+    notes.push(`${entry.file} · line ${entry.line}`);
     if (entry.choices.length > 1) notes.push(`${entry.choices.length} alternatives`);
   }
   if (event.kind === "reuse") notes.push(`Uses the value saved as ${item.reuse.name}.`);
@@ -563,7 +570,11 @@ function updateInspector(event, showExpanded = false) {
   display.notes.textContent = notes.join(" · ");
   display.notes.hidden = notes.length === 0;
   display.link.hidden = !entry;
-  if (entry) display.link.href = `/?view=source&rule=${encodeURIComponent(item.name)}`;
+  if (entry) {
+    const query = new URLSearchParams({view: "source", rule: item.name});
+    if (grammar.project !== grammar.default_project) query.set("project", grammar.project);
+    display.link.href = `/?${query}`;
+  }
 }
 
 function updateControls() {
@@ -623,6 +634,7 @@ function showMode(next) {
 
 function updateLocation() {
   const query = new URLSearchParams({seed: draft.seed, format: draft.requested});
+  if (grammar.project !== grammar.default_project) query.set("project", grammar.project);
   if (mode !== "animate") query.set("mode", mode);
   if (mode === "tree" && treeNode !== model.top) query.set("node", treeNode.start);
   history.replaceState(null, "", `?${query}`);
@@ -661,9 +673,9 @@ async function loadDraft(seed, format, requestedNode) {
   if (mode === "madlib" && model) renderManual();
   controls.newDraw.disabled = true;
   controls.useSeed.disabled = true;
-  display.alert.textContent = "Drawing a vacancy…";
+  display.alert.textContent = "Generating a draft…";
   try {
-    const query = new URLSearchParams({seed, format, fit: "0"});
+    const query = new URLSearchParams({seed, format, fit: "0", project: grammar.project});
     draft = await getJSON(`/api/draft?${query}`);
     model = replayModel(draft.tree);
     treeNode = model.nodes.find(node => node.start === Number(requestedNode)) || model.top;
@@ -673,7 +685,7 @@ async function loadDraft(seed, format, requestedNode) {
     builtTree = [];
     display.trace.replaceChildren(createTrace([model.top]));
     display.trace.scrollTop = 0;
-    display.format.textContent = grammar.formats[draft.format] || draft.format;
+    display.format.textContent = grammar.formats[draft.format] || grammar.title;
     display.replay.hidden = false;
     controls.format.value = format;
     controls.seed.value = seed;
@@ -743,12 +755,28 @@ reducedMotion.addEventListener("change", event => {
 
 async function start() {
   try {
-    grammar = await getJSON("/api/grammar");
+    grammar = await getJSON(`/api/grammar?${new URLSearchParams({project: parameters.get("project") || ""})}`);
+    document.title = `Headline assembly · ${grammar.title}`;
+    element("project-title").textContent = grammar.title;
+    if (grammar.presentation.value_example) element("tree-search").placeholder = `e.g. ${grammar.presentation.value_example}`;
+    element("project-field").hidden = Object.keys(grammar.projects).length < 2;
+    const project = element("project");
+    for (const [id, title] of Object.entries(grammar.projects)) project.append(new Option(title, id));
+    project.value = grammar.project;
+    project.addEventListener("change", () => {
+      location.search = new URLSearchParams({project: project.value, mode});
+    });
+    if (grammar.project !== grammar.default_project) {
+      for (const link of document.querySelectorAll("[data-project-link]")) {
+        link.href = `/?${new URLSearchParams({project: grammar.project})}`;
+      }
+    }
+    element("format-field").hidden = Object.keys(grammar.formats).length === 0;
     for (const [value, label] of Object.entries(grammar.formats)) controls.format.add(new Option(label, value));
     controls.format.disabled = false;
     controls.seed.disabled = false;
     const request = parameters.get("format");
-    const format = request === "auto" || Object.hasOwn(grammar.formats, request) ? request : DEFAULT_FORMAT;
+    const format = request === "auto" || Object.hasOwn(grammar.formats, request) ? request : grammar.default_format;
     const requestSeed = parameters.get("seed");
     const seed = requestSeed !== null && /^\d+$/.test(requestSeed) && Number(requestSeed) <= MAX_SEED ?
       Number(requestSeed) : DEFAULT_SEED;

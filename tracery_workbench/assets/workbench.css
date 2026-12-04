@@ -29,6 +29,12 @@ h1 { font-size: clamp(2.08rem, 5vw, 4.25rem); line-height: 1.06; letter-spacing:
   display: flex; align-items: center; flex-wrap: wrap; gap: .5rem;
 }
 .nav { margin: 1.1rem 0 .75rem; }
+.project-field { display: block; max-width: 22rem; margin-top: 1rem; color: var(--quiet); font-size: .88rem; }
+.project-field select { display: block; margin-top: .24rem; }
+.draft-parts { margin: .7rem 0 0; padding-left: 1.55rem; }
+.draft-parts li + li { margin-top: .75rem; }
+.draft-parts p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.draft-parts small { color: var(--quiet); }
 main { padding-bottom: 3rem; }
 .notice { margin-bottom: .65rem; }
 .notice:empty, .warn:empty { display: none; }

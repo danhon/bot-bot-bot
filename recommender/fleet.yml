@@ -1,0 +1,10 @@
+service: bots-experiments
+kind: static
+host: bots.experiments.verylittlegravitas.com
+issue: 8
+internet: true
+audience: readers
+compose: [compose.yml, compose.ubuntuplex.yml]
+logs: none
+logs_why: Nginx writes its access and error logs to the fleet journal.
+uses: [fleet-check, box-gate, traefik, public-guard, journald, homepage]

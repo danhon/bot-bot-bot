@@ -1,0 +1,25 @@
+# Starfleet Jobs browser preview
+
+Serve the static assets from this directory with Python.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory public
+```
+
+Open [the local preview](http://127.0.0.1:8000/). Account suggestions and author feed reads use the [Bluesky public AppView](https://docs.bsky.app/docs/advanced-guides/rate-limits#bluesky-appview-limits). The page reads the public author feed in pages of 100 and uses the timestamp on each authored post or reply to determine whether it belongs in the six-calendar-month window. The lookup reports any interrupted scan and uses the evidence it obtained before the interruption.
+
+The browser matches each post locally and retains only counts and catalog topic matches to rank role and specialty pairs. Each suggestion has a generated rank, an approved Posting, and a vacancy assembled from its grammar family. The Posting names and codes come from the labeler’s starter Posting policy.
+
+From `recommender/`, regenerate the browser catalog with the bot’s Python dependencies installed.
+
+```sh
+python3 generate_catalog.py > public/catalog.js
+```
+
+With Playwright and Chromium installed, run `node verify-preview.cjs` for desktop and mobile checks with controlled Bluesky responses. Set `STARFLEET_TEST_REAL_CATALOG=1` to use the generated catalog with the same responses, or pass a running preview URL to exercise the public API.
+
+## Fleet deployment
+
+Run `make deploy` from `recommender/` in the fleet checkout. The fleet gate
+checks the approval and probes `/healthz` on the public host after the rollout.
+[Public-route approval](https://github.com/danhon/bot-bot-bot/issues/8)

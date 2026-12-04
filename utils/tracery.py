@@ -23,13 +23,7 @@ def read_json5(path: Path) -> dict:
     return rules
 
 
-def render(
-    config: Path,
-    bot_id: str,
-    accepts: Callable[[str], bool],
-    *,
-    attempts: int = 30,
-) -> tuple[str, ...]:
+def load_bot_rules(config: Path, bot_id: str) -> tuple[dict, bool]:
     bot = read_json5(config).get(bot_id)
     if not isinstance(bot, dict):
         raise GenerationError(f"No configuration for {bot_id}")
@@ -60,6 +54,17 @@ def render(
 
     if not rules.get("origin"):
         raise GenerationError(f"{grammar_file} needs an origin rule")
+    return rules, threaded
+
+
+def render(
+    config: Path,
+    bot_id: str,
+    accepts: Callable[[str], bool],
+    *,
+    attempts: int = 30,
+) -> tuple[str, ...]:
+    rules, threaded = load_bot_rules(config, bot_id)
     for _ in range(attempts):
         grammar = tracery.Grammar(rules)
         grammar.add_modifiers(base_english)

@@ -95,3 +95,13 @@ Use `--preview-html` in place of `--preview` to print the HTML body.
 The [Starfleet Jobs pilot guide](docs/starfleet-claims-pilot.md) covers the
 allowlisted mention listener, private label writer, offline dry run and live
 activation prerequisites.
+
+## Starfleet grammar workbench
+
+Run the private preview with `uv run --locked python -m prototype.starfleet_workbench`
+and open `http://127.0.0.1:38480`. Use `--bind` with the host's Tailscale IPv4
+address to review it from another device. The workbench loads the Starfleet
+grammar and gives you seeded drafts, an expansion tree, highlighted source and
+lint findings, and a per-format length report. It uses no account credentials.
+Accept and Reject save decisions in the current browser, where they can be
+reopened or exported.

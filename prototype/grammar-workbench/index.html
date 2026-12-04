@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grammar workbench · Starfleet Jobs</title>
+  <link rel="stylesheet" href="/workbench.css">
+  <script src="/workbench.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap heading">
+      <p class="brand">Starfleet Jobs</p>
+      <h1>Grammar workbench</h1>
+      <p class="intro">Generate a vacancy, follow its rules, and see what fits on Bluesky.</p>
+    </div>
+  </header>
+  <main class="wrap">
+    <nav class="nav" aria-label="Workbench views">
+      <button type="button" data-view="draft" aria-pressed="true">Draft lab</button>
+      <button type="button" data-view="report" aria-pressed="false">Length report</button>
+      <button type="button" data-view="source" aria-pressed="false">Source &amp; lint</button>
+      <button type="button" data-view="review" aria-pressed="false">Reviewed <span id="review-count">0</span></button>
+    </nav>
+    <p id="notice" class="notice" role="status">Loading the Starfleet grammar…</p>
+
+    <section id="draft-view" aria-label="Draft lab" hidden>
+      <form id="draft-form" class="panel toolbar">
+        <label>Format<select id="format" name="format"></select></label>
+        <label>Seed<input id="seed" name="seed" type="number" min="0" max="4294967295" step="1" required></label>
+        <label class="check"><input id="fit-only" type="checkbox"> Try to fit a single post</label>
+        <div class="actions">
+          <button type="submit">Run seed</button>
+          <button type="button" class="primary" id="generate">Generate another</button>
+        </div>
+      </form>
+      <div class="draft-grid">
+        <div class="panel">
+          <div class="section-title">
+            <h2>Vacancy</h2>
+            <span id="fit-status" class="status"></span>
+          </div>
+          <div class="vacancy">
+            <p class="quiet" id="draft-format"></p>
+            <p id="vacancy-text"></p>
+          </div>
+          <dl class="metrics">
+            <div><dt>Scheduled post</dt><dd id="draft-length"></dd></div>
+            <div><dt>Reply, without hashtags</dt><dd id="reply-length"></dd></div>
+            <div><dt>Draws</dt><dd id="draw-count"></dd></div>
+          </dl>
+          <div class="review-actions">
+            <div class="actions">
+              <button type="button" id="accept" aria-pressed="false">Accept</button>
+              <button type="button" id="reject" aria-pressed="false">Reject</button>
+            </div>
+            <div class="actions" aria-label="Draft history">
+              <button type="button" id="back">Back</button>
+              <span id="position"></span>
+              <button type="button" id="forward">Forward</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel tree-panel">
+          <div class="section-title">
+            <h2>Expansion tree</h2>
+            <button id="tree-toggle" type="button">Expand all</button>
+          </div>
+          <p class="quiet">Select a rule to see the choice it made. A binding saves a value for reuse.</p>
+          <div id="tree"></div>
+          <section id="inspector" aria-label="Selected rule">
+            <div class="section-title">
+              <h3 id="selected-rule"></h3>
+              <button type="button" id="open-source">Open source</button>
+            </div>
+            <pre><code id="selected-template"></code></pre>
+            <p id="selected-output" class="selection-output"></p>
+            <p id="selected-errors" class="warn"></p>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section id="report-view" aria-label="Length report" hidden>
+      <div class="panel">
+        <div class="section-title"><h2>Length report</h2></div>
+        <p class="quiet" id="report-method"></p>
+        <dl class="metrics report-metrics" id="report-summary"></dl>
+        <div class="table-wrap" tabindex="0" aria-label="Per-format length report">
+          <table>
+            <thead><tr><th scope="col">Format</th><th scope="col">Draws</th><th scope="col">Scheduled fit</th>
+              <th scope="col">Reply fit</th><th scope="col">Shortest</th><th scope="col">Median</th><th scope="col">95th percentile</th></tr></thead>
+            <tbody id="report-rows"></tbody>
+          </table>
+        </div>
+        <p class="quiet fine">Scheduled drafts include hashtags. Reply lengths omit them. Select a format to generate an example.</p>
+      </div>
+    </section>
+
+    <section id="source-view" aria-label="Source and lint" hidden>
+      <div class="source-grid">
+        <div class="panel source-panel">
+          <div class="section-title"><h2>Grammar source</h2><span class="quiet" id="rule-count"></span></div>
+          <label class="search-label">Find a rule<input id="rule-search" type="search" placeholder="e.g. ships"></label>
+          <div class="source-tools">
+            <select id="rules" size="7" aria-label="Grammar rules"></select>
+            <div class="code-pane">
+              <div class="code-title" id="source-title"></div>
+              <pre id="source-code" tabindex="0" aria-label="Highlighted rule source"></pre>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="section-title"><h2>Lint findings</h2></div>
+          <p id="lint-overview" class="quiet"></p>
+          <div id="lint-groups"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="review-view" aria-label="Reviewed drafts" hidden>
+      <div class="panel">
+        <div class="section-title"><h2>Reviewed drafts</h2><button type="button" id="export-review">Export review</button></div>
+        <p class="quiet">Reviews are saved in this browser. Select a draft to inspect it again.</p>
+        <ul id="review-list" class="review-list"></ul>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

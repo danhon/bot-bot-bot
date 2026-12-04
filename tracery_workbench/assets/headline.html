@@ -94,15 +94,12 @@
         <p class="tree-muted" id="tree-search-status" role="status" hidden></p>
         <ul class="tree-results" id="tree-results" aria-label="Matching rules" hidden></ul>
         <nav class="tree-path" id="tree-path" aria-label="Rule path"></nav>
-        <div class="tree-map">
-          <article class="tree-current" id="tree-current" tabindex="-1">
-            <p class="label" id="tree-kind"></p>
-            <h3 id="tree-rule"></h3>
-            <p id="tree-preview"></p>
-          </article>
-          <ul class="tree-branches" id="tree-branches" aria-label="Child branches"></ul>
+        <div class="tree-panes">
+          <ul class="tree-outline" id="tree-outline" role="list" aria-label="Expansion hierarchy"></ul>
+          <div class="tree-details" id="tree-details">
+            <div id="tree-related" class="tree-related" hidden></div>
+          </div>
         </div>
-        <div id="tree-related" class="tree-related" hidden></div>
         <details class="tree-full"><summary>Read full draft</summary><p id="tree-draft"></p></details>
       </section>
 
@@ -119,7 +116,7 @@
         </label>
       </section>
 
-      <section class="inspector" aria-labelledby="inspector-heading">
+      <section class="inspector" id="inspector" aria-labelledby="inspector-heading">
         <header class="panel-head">
           <div>
             <p id="choice-kind" class="label"></p>

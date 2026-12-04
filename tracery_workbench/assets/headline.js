@@ -65,6 +65,7 @@ let manual;
 let manualTimer;
 let treeNode;
 let treeHistory = [];
+const treeRows = new Map();
 
 function readable(text) {
   return text.replace(/\\([#\[\]\\ ])/g, "$1");
@@ -120,14 +121,16 @@ function replayModel(tree) {
   const saved = [];
   const nodes = [];
   const scope = new Map();
-  function trace(node, parent = null) {
+  let maxDepth = 0;
+  function trace(node, parent = null, depth = 0) {
+    maxDepth = Math.max(maxDepth, depth);
     const item = {...node, appear: events.length, children: [], parent};
     nodes.push(item);
     let firstRule = 0;
     if (node.kind === "rule") {
       for (const child of node.children) {
         if (child.kind === "rule") break;
-        item.children.push(trace(child, item));
+        item.children.push(trace(child, item, depth + 1));
         firstRule += 1;
       }
     }
@@ -138,7 +141,7 @@ function replayModel(tree) {
     item.start = events.length;
     item.reuse = reuse ? bound : null;
     events.push({kind: reuse ? "reuse" : node.kind, item});
-    item.children.push(...node.children.slice(firstRule).map(child => trace(child, item)));
+    item.children.push(...node.children.slice(firstRule).map(child => trace(child, item, depth + 1)));
     if (node.kind === "binding") {
       item.store = events.length;
       saved.push(item);
@@ -151,7 +154,7 @@ function replayModel(tree) {
   }
   const top = trace(tree);
   events.push({kind: "finished"});
-  return {top, events, saved, nodes, last: events.length - 1};
+  return {top, events, saved, nodes, maxDepth, last: events.length - 1};
 }
 
 function reelChoices(node) {
@@ -290,12 +293,103 @@ function treeKind(node) {
   return {binding: "Saved value", reuse: "Reused value", action: "Action", rule: "Rule"}[node.visual];
 }
 
-function navigateTree(node) {
-  if (node === treeNode) return;
-  treeHistory.push(treeNode);
-  treeNode = node;
-  renderTree();
-  element("tree-current").focus();
+function treeAncestors(node) {
+  const path = [];
+  for (let parent = node.parent; parent; parent = parent.parent) path.unshift(parent);
+  return path;
+}
+
+function expandTreePath(node) {
+  for (const parent of treeAncestors(node)) setTreeExpanded(parent, true);
+}
+
+function navigateTree(node, {reveal = true, track = true} = {}) {
+  if (reveal) expandTreePath(node);
+  if (node !== treeNode) {
+    if (track) treeHistory.push(treeNode);
+    treeRows.get(treeNode).select.removeAttribute("aria-current");
+    treeNode = node;
+    treeRows.get(node).select.setAttribute("aria-current", "true");
+    renderTreeDetails();
+  }
+  if (reveal) treeRows.get(node).select.focus();
+}
+
+function setTreeExpanded(node, expanded) {
+  const {children, toggle} = treeRows.get(node);
+  if (expanded && !children.firstChild) {
+    children.append(...node.children.map(createTreeRow));
+  }
+  children.hidden = !expanded;
+  toggle.setAttribute("aria-expanded", expanded);
+  toggle.setAttribute("aria-label", `${expanded ? "Collapse" : "Expand"} #${node.name}#`);
+  if (!expanded && children.contains(treeRows.get(treeNode).select)) {
+    navigateTree(node, {reveal: false});
+  }
+}
+
+function createTreeRow(node) {
+  const item = document.createElement("li");
+  item.className = "tree-item";
+  const row = document.createElement("div");
+  row.className = "tree-row";
+  const select = document.createElement("button");
+  select.type = "button";
+  select.className = `tree-select ${node.visual}`;
+  const name = document.createElement("strong");
+  name.textContent = `#${node.name}#`;
+  const preview = document.createElement("small");
+  preview.textContent = compactTreeValue(node);
+  if (node.visual === "rule") {
+    select.setAttribute("aria-label", name.textContent);
+  } else {
+    const kind = treeKind(node);
+    select.setAttribute("aria-label", `${name.textContent} · ${kind}`);
+    preview.textContent = `${kind} · ${preview.textContent}`;
+  }
+  select.append(name, preview);
+  select.addEventListener("click", () => navigateTree(node, {reveal: false}));
+
+  const entry = {select};
+  treeRows.set(node, entry);
+  item.append(row);
+  if (node.children.length) {
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "tree-toggle";
+    toggle.setAttribute("aria-label", `Expand #${node.name}#`);
+    toggle.setAttribute("aria-expanded", "false");
+    const children = document.createElement("ul");
+    children.id = `tree-children-${node.start}`;
+    children.className = "tree-children";
+    children.setAttribute("role", "list");
+    children.hidden = true;
+    toggle.setAttribute("aria-controls", children.id);
+    toggle.addEventListener("click", () => setTreeExpanded(node, children.hidden));
+    entry.toggle = toggle;
+    entry.children = children;
+    row.append(toggle);
+    item.append(children);
+  }
+  row.append(select);
+  return item;
+}
+
+function resetTree(requestedNode) {
+  treeNode = model.nodes.find(node => node.start === Number(requestedNode)) || model.top;
+  treeHistory = [];
+  treeRows.clear();
+  const outline = element("tree-outline");
+  outline.style.setProperty("--tree-depth", Math.max(1, model.maxDepth));
+  outline.replaceChildren(createTreeRow(model.top));
+  outline.scrollTop = 0;
+  if (model.top.children.length) setTreeExpanded(model.top, true);
+  expandTreePath(treeNode);
+  treeRows.get(treeNode).select.setAttribute("aria-current", "true");
+  element("tree-format").textContent = grammar.formats[draft.format] || grammar.title;
+  element("tree-draft").textContent = draft.text;
+  element("tree-search").value = "";
+  searchTree();
 }
 
 function treeCard(node, title, description, label) {
@@ -349,27 +443,18 @@ function treeBreadcrumb(node) {
   return nav;
 }
 
-function renderTree() {
+function renderTreeDetails() {
   const node = treeNode;
-  const path = [];
-  for (let parent = node.parent; parent; parent = parent.parent) path.unshift(parent);
   const current = document.createElement("span");
   current.textContent = node.name;
   current.setAttribute("aria-current", "location");
-  element("tree-path").replaceChildren(...path.flatMap(parent => {
+  element("tree-path").replaceChildren(...treeAncestors(node).flatMap(parent => {
     const divider = document.createElement("span");
     divider.textContent = "›";
     divider.setAttribute("aria-hidden", "true");
     return [treeBreadcrumb(parent), divider];
   }), current);
-  element("tree-format").textContent = grammar.formats[draft.format] || grammar.title;
-  element("tree-kind").textContent = treeKind(node);
-  element("tree-rule").textContent = `#${node.name}#`;
-  element("tree-preview").textContent = compactTreeValue(node, 240);
-  element("tree-draft").textContent = draft.text;
   element("tree-back").disabled = treeHistory.length === 0;
-  element("tree-branches").replaceChildren(...node.children.map(child => treeCard(child, child.name,
-    `${treeKind(child)} · ${compactTreeValue(child)}`, `Open ${child.name}`)));
 
   const related = element("tree-related");
   const uses = node.kind === "binding" ? model.nodes.filter(item => item.reuse === node) : [];
@@ -624,9 +709,17 @@ function showMode(next) {
   display.choiceReel.hidden = true;
   if (!model) return;
   if (tree) {
-    renderTree();
+    element("tree-details").prepend(element("inspector"));
+    renderTreeDetails();
+    const outline = element("tree-outline");
+    const bounds = outline.getBoundingClientRect();
+    const selected = treeRows.get(treeNode).select.getBoundingClientRect();
+    if (selected.top < bounds.top || selected.bottom > bounds.bottom) {
+      outline.scrollTop += selected.top - bounds.top;
+    }
     return;
   }
+  display.replay.append(element("inspector"));
   if (interactive) renderManual();
   else render(frame);
   updateLocation();
@@ -678,10 +771,7 @@ async function loadDraft(seed, format, requestedNode) {
     const query = new URLSearchParams({seed, format, fit: "0", project: grammar.project});
     draft = await getJSON(`/api/draft?${query}`);
     model = replayModel(draft.tree);
-    treeNode = model.nodes.find(node => node.start === Number(requestedNode)) || model.top;
-    treeHistory = [];
-    element("tree-search").value = "";
-    searchTree();
+    resetTree(requestedNode);
     builtTree = [];
     display.trace.replaceChildren(createTrace([model.top]));
     display.trace.scrollTop = 0;
@@ -723,9 +813,7 @@ controls.madlibMode.addEventListener("click", () => showMode("madlib"));
 controls.treeMode.addEventListener("click", () => showMode("tree"));
 element("tree-search").addEventListener("input", searchTree);
 element("tree-back").addEventListener("click", () => {
-  treeNode = treeHistory.pop();
-  renderTree();
-  element("tree-current").focus();
+  if (treeHistory.length) navigateTree(treeHistory.pop(), {track: false});
 });
 controls.subrules.addEventListener("change", () => {
   cancelManualReel();

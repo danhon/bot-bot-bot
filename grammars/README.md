@@ -46,3 +46,15 @@ respectively.
 Preview either bot from the repository root with
 `uv run --locked python bot.py preview starfleet-jobs` or
 `uv run --locked python bot.py preview grand-designs`.
+
+## Corpus sources
+
+Darius Kazemi's Corpora is a CC0 collection of JSON word lists and a
+historical source for these bots. [Corpora license](https://github.com/dariusk/corpora#license)
+
+Grand Designs adapts the architecture lists in `construction.json`. Its
+`rooms` rule shares 96 of 98 entries in order with the upstream list, and
+`passages` shares 27 of 28. The local lists include `computer laboratory`
+and `Jeffries tube`. [Local rules](startrek-gd/construction.json)
+· [Upstream rooms](https://github.com/dariusk/corpora/blob/1109305242d08d851a50f929792a0e7caa7a655b/data/architecture/rooms.json)
+· [Upstream passages](https://github.com/dariusk/corpora/blob/1109305242d08d851a50f929792a0e7caa7a655b/data/architecture/passages.json)

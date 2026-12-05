@@ -132,3 +132,10 @@ choice. The **Tree** view lets you search, navigate branches, and trace saved
 values to their uses.
 The [grammar optimization report](docs/starfleet-grammar-optimization.md)
 covers the headline formats, the include layout, and options for long notices.
+
+### Publishing experiments
+
+`bots.experiments.verylittlegravitas.com` is the planned public home for bot
+experiments. The headline animation, Mad Libs, and Tree can be published as
+static demos with bundled example drafts and expansion traces. Use the Tailscale
+workbench for authoring and review.

@@ -1,12 +1,12 @@
 [Unit]
-Description=Listen for public Starfleet label claims on Bluesky
+Description=Listen for random Starfleet Job requests on Bluesky
 After=network-online.target
 OnFailure=fleet-alert@%n.service
 
 [Service]
 Type=exec
 WorkingDirectory=%h/dev/bot-bot-bot-claims
-ExecStart=%h/dev/bot-bot-bot-claims/.venv/bin/python -B -u starfleet_claims.py --bot-did did:plc:xgw2utvj5ggkl4zmvbvmkytd --public-claims --inbox %h/.local/state/bot-bot-bot/starfleet-claims/inbox.sqlite3 listen --policy %h/.local/share/starfleet-labeler/label-policies.json
+ExecStart=%h/dev/bot-bot-bot-claims/.venv/bin/python -B -u starfleet_claims.py --bot-did did:plc:xgw2utvj5ggkl4zmvbvmkytd --public-claims --inbox %h/.local/state/bot-bot-bot/starfleet-claims/inbox.sqlite3 listen
 Restart=on-failure
 RestartSec=10s
 UMask=0077

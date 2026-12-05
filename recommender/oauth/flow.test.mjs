@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { AUTH_PATH, createOAuth, PICKER_PATH } from "./client.mjs";
+import { LabelChanged } from "./labeler.mjs";
 import { pickerHandler } from "./service.mjs";
 import { openState } from "./state.mjs";
 
@@ -95,9 +96,11 @@ async function fixture(t) {
   const assignments = new Map();
   const labeler = {
     async read(did) { return assignments.get(did) ?? { job: null, posting: null }; },
-    async write(did, slot, value) {
+    async write(did, slot, value, expected) {
+      const current = await this.read(did);
+      if (current[slot] !== expected) throw new LabelChanged(current[slot]);
       writes.push({ did, slot, value });
-      assignments.set(did, { ...await this.read(did), [slot]: value });
+      assignments.set(did, { ...current, [slot]: value });
       return value;
     },
   };
@@ -147,12 +150,19 @@ test("identity-only authorization code flow sets approved independent labels for
   assert.equal(metadata.scope, scopes);
   assert.deepEqual(metadata.grant_types, ["authorization_code"]);
   assert.deepEqual((await (await api("jwks.json")).json()).keys.map(key => Object.hasOwn(key, "d")), [false]);
-  const update = (path, value, cookie = aliceCookie) => api(path, { method: "PUT", body: { value }, cookie });
+  const update = (path, value, expected = null, actor = ada, cookie = aliceCookie) => api(path, {
+    method: "PUT", body: { value, expected, did: actor.did }, cookie,
+  });
   assert.equal((await update("job", job)).status, 200);
+  const stale = await update("job", null);
+  assert.equal(stale.status, 409);
+  assert.deepEqual(await stale.json(), { error: "LabelChanged", value: job });
   assert.equal((await update("posting", posting)).status, 200);
-  assert.equal((await update("posting", posting, bobCookie)).status, 200);
-  assert.equal((await update("posting", null)).status, 200);
-  assert.deepEqual((await (await api("session", { cookie: aliceCookie })).json()).labels, { job, posting: null });
+  assert.equal((await update("posting", posting, null, bob, bobCookie)).status, 200);
+  assert.equal((await update("posting", null, posting)).status, 200);
+  const session = await (await api("session", { cookie: aliceCookie })).json();
+  assert.equal(session.did, ada.did);
+  assert.deepEqual(session.labels, { job, posting: null });
   assert.deepEqual((await (await api("session", { cookie: bobCookie })).json()).labels, { job: null, posting });
   assert.deepEqual(writes, [
     { did: ada.did, slot: "job", value: job }, { did: ada.did, slot: "posting", value: posting },
@@ -178,7 +188,9 @@ test("rejects login-session injection, changed account at consent, replay and cr
   const mutate = (body, from, cookieValue = cookie) => api("job", { method: "PUT", cookie: cookieValue, body, from });
   assert.equal((await mutate({ value: job }, "https://untrusted.invalid")).status, 403);
   assert.equal((await mutate({ value: job }, origin, "")).status, 401);
-  assert.equal((await mutate({ value: job, did: bob.did }, origin)).status, 400);
-  assert.equal((await mutate({ value: posting }, origin)).status, 400);
+  const wrongAccount = await mutate({ value: job, expected: null, did: bob.did }, origin);
+  assert.equal(wrongAccount.status, 409);
+  assert.deepEqual(await wrongAccount.json(), { error: "AccountChanged" });
+  assert.equal((await mutate({ value: posting, expected: null, did: ada.did }, origin)).status, 400);
   assert.equal(writes.length, 0);
 });

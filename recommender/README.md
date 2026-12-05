@@ -25,11 +25,14 @@ font’s [SIL Open Font License](public/antonio-OFL.txt).
 ## Label picker
 
 The [label picker](https://bots.experiments.verylittlegravitas.com/starfleetjobs/labels/)
-lets Bluesky users save or clear one Job and one Posting directly after signing
-in. Sign-in requests the `atproto` identity scope. The picker keeps an
-eight-hour local session and discards OAuth tokens after verifying the account.
-Prefilled Bluesky posts are also available for claiming or clearing labels.
-The label applies to the signed-in or posting account. Subscribe to the
+lets Bluesky users find their account by name or handle and save or clear one
+Job and one Posting after signing in. The account list includes profile avatars
+from Bluesky. The preview uses the labeler's published display names and shows
+the selection beside the labels already saved. Sign-in requests the `atproto`
+identity scope. The picker keeps an eight-hour local session and discards OAuth
+tokens after verifying the account. Mention `@joinstarfleet.bsky.social` by
+itself or with `random job` to be assigned an available Job at random. If you
+already have a Job, the bot tells you which one. Subscribe to the
 [Starfleet Jobs Labeler](https://bsky.app/profile/labeler.verylittlegravitas.com)
 to see these labels in Bluesky.
 

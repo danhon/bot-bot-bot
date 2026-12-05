@@ -1,6 +1,5 @@
 "use strict";
 
-const APPVIEW = "https://public.api.bsky.app";
 const PROFILE_ENDPOINT = "app.bsky.actor.getProfile";
 const SEARCH_DELAY = 280;
 const LOOKUP_TIMEOUT = 6000;
@@ -8,45 +7,10 @@ const FEED_TIMEOUT = 12000;
 const FEED_PAGE_SIZE = 100;
 const BATCH_SIZE = 5;
 const RANKING_SLICE_MS = 12;
-const DID_PATTERN = /^did:[a-z]+:(?:[A-Za-z0-9._:-]|%[0-9A-Fa-f]{2})*(?:[A-Za-z0-9._-]|%[0-9A-Fa-f]{2})$/;
-const HANDLE_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
-
-const isDid = value => typeof value === "string" && value.length <= 2048 && DID_PATTERN.test(value);
-const isHandle = value => typeof value === "string" && value.length <= 253 && HANDLE_PATTERN.test(value);
-
 function normalizeActor(input) {
   const actor = input.trim().replace(/^@/, "");
   if (isDid(actor)) return actor;
   return isHandle(actor) ? actor.toLowerCase() : "";
-}
-
-function isRestricted(labels, now = Date.now()) {
-  // Unknown labels can carry warnings. The two allowed labels only tag bots or mark media.
-  return Array.isArray(labels) && labels.some(label => label && !label.neg &&
-    !(Date.parse(label.exp) <= now) && label.val !== "bot" && label.val !== "nudity");
-}
-
-class AppViewError extends Error {
-  constructor(endpoint, response) {
-    super("Bluesky AppView request failed");
-    this.endpoint = endpoint;
-    this.status = response.status;
-    this.retryAfter = response.headers.get("Retry-After");
-  }
-}
-
-async function readAppView(endpoint, params, signal) {
-  const url = new URL("/xrpc/" + endpoint, APPVIEW);
-  url.search = new URLSearchParams(params);
-  const response = await fetch(url, {
-    credentials: "omit",
-    cache: "no-store",
-    referrerPolicy: "no-referrer",
-    redirect: "error",
-    signal
-  });
-  if (!response.ok) throw new AppViewError(endpoint, response);
-  return response.json();
 }
 
 function sixMonthsBefore(now) {
@@ -360,16 +324,9 @@ async function searchAccounts(query) {
   const timeout = setTimeout(() => request.abort(), LOOKUP_TIMEOUT);
   searchStatus.textContent = "Searching Bluesky…";
   try {
-    const { actors } = await readAppView("app.bsky.actor.searchActorsTypeahead", { q: query, limit: "6" }, request.signal);
+    const actors = await searchPublicAccounts(query, request.signal);
     if (searchRequest !== request || request.signal.aborted) return;
-    const seenDids = new Set();
-    suggestions = [];
-    for (const actor of actors) {
-      if (!isDid(actor?.did) || !isHandle(actor.handle) || isRestricted(actor.labels) || seenDids.has(actor.did)) continue;
-      seenDids.add(actor.did);
-      const displayName = typeof actor.displayName === "string" ? actor.displayName : "";
-      suggestions.push({ did: actor.did, handle: actor.handle, displayName });
-    }
+    suggestions = actors;
     renderSuggestions();
   } catch (error) {
     if (searchRequest !== request) return;

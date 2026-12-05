@@ -2,10 +2,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from atproto_post import AmbiguousWriteError
+from atproto_post import AmbiguousWriteError, RateLimitedError
 
-from utils.claims import Inbox, Pilot, jetstream_url, read_job_policy, suggestion
+from utils.claims import AssignmentConflict, AssignmentUnavailable, Inbox, Pilot, jetstream_url, read_job_policy, suggestion
 
 
 BOT = "did:plc:" + "a" * 24
@@ -202,43 +203,157 @@ class PilotTests(unittest.TestCase):
         self.assertIn(station, self.sent[1][2])
         self.assertIn("Posting", self.sent[4][2])
 
-    def test_public_commands_survive_replay_and_only_label_the_author(self):
+    def test_public_bare_mentions_survive_replay_and_only_label_the_author(self):
         job = "sf-ens-artifact-curator"
-        posting = "sf-posting-tranquility-base"
-        postings = {posting: "Posting · Tranquility Base"}
-        frames = [event(seq, f"{HANDLE} {body}", author=OUTSIDER) for seq, body in enumerate((
-            f"claim {job}", f"posting {posting}", f"claim {job} for {AUTHOR}",
-            "please suggest a vacancy", "claim sf-ens-unapproved", "posting remove.", "remove",
+        frames = [event(seq, f"{HANDLE} {body}".rstrip(), author=OUTSIDER) for seq, body in enumerate((
+            "", "random job", f"claim {job}", f"random job for {AUTHOR}",
+            "please suggest a vacancy", "posting remove", "remove",
         ), 1)]
-        draft = event(8, f"{HANDLE} claim {job}", author=OUTSIDER, key="edited")
+        draft = event(8, HANDLE, author=OUTSIDER, key="edited")
         replaced = event(9, f"{HANDLE} remove", author=OUTSIDER, key="edited", operation="update")
         for frame in frames:
             self.threads[post_uri(OUTSIDER, frame["payload"]["rkey"])] = thread_for(frame)
         # The AppView recheck has the same ref but lacks the actual opt-in.
-        revoked = event(10, f"{HANDLE} claim {job}", author=OUTSIDER)
+        revoked = event(10, HANDLE, author=OUTSIDER)
         thread = thread_for(revoked)
         thread["thread"]["post"]["record"] = {**revoked["payload"]["record"], "text": f"{HANDLE} hi"}
         self.threads[post_uri(OUTSIDER, "post-10")] = thread
+        disputed = event(11, HANDLE, author=OUTSIDER)
+        thread = thread_for(disputed)
+        thread["thread"]["post"]["author"]["did"] = AUTHOR
+        self.threads[post_uri(OUTSIDER, "post-11")] = thread
+        plain_text = event(12, HANDLE, author=OUTSIDER, facets=[])
+        # Simulate an old command already queued before the production update.
+        legacy = event(13, f"{HANDLE} remove", author=AUTHOR)
 
         with Inbox(self.path, BOT, "test") as inbox:
-            inbox.ingest_many([*frames, draft, replaced, revoked], self.allowed, public_policy=(JOBS, postings))
-            self.assertEqual(inbox.cursor, 10)
+            inbox.ingest_many([*frames, draft, replaced, revoked, disputed, plain_text],
+                              self.allowed, public_claims=True)
+            self.ingest(inbox, legacy)
+            self.assertEqual(inbox.cursor, 13)
 
-        def assign(did, value, *, slot="job"):
-            self.assignments.append((slot, did, value))
+        existing = next(iter(JOBS))
 
-        with Inbox(self.path, BOT, "test") as inbox:
-            inbox.ingest_many(frames, self.allowed, public_policy=(JOBS, postings))
-            pilot = Pilot(inbox, self.allowed, JOBS, postings=postings, public_claims=True,
+        def assign(did, value, *, expected):
+            self.assignments.append((did, value, expected))
+            if len(self.assignments) > 1:
+                raise AssignmentConflict(existing)
+
+        with Inbox(self.path, BOT, "test") as inbox, patch("utils.claims.choice", return_value=job) as choose:
+            inbox.ingest_many(frames, self.allowed, public_claims=True)
+            pilot = Pilot(inbox, self.allowed, JOBS, public_claims=True,
                           read=self.read, assign=assign, send=self.send,
                           vacancy=lambda: "Available assignment.", now=lambda: NOW)
-            self.assertEqual([pilot.run_one() for _ in range(6)], ["sent"] * 4 + ["skipped", None])
+            self.assertEqual([pilot.run_one() for _ in range(6)], ["sent", "sent", "skipped", "skipped", "skipped", None])
+            choose.assert_called_with(tuple(JOBS))
 
-        self.assertEqual(self.assignments, [
-            ("job", OUTSIDER, job), ("posting", OUTSIDER, posting),
-            ("posting", OUTSIDER, None), ("job", OUTSIDER, None),
-        ])
-        self.assertEqual(len(self.sent), 4)
+        self.assertEqual(self.assignments, [(OUTSIDER, job, None), (OUTSIDER, job, None)])
+        self.assertEqual(len(self.sent), 2)
+        self.assertIn(JOBS[job], self.sent[0][2])
+        self.assertIn(JOBS[existing], self.sent[1][2])
+        self.assertTrue(self.sent[1][2].startswith("At the time of your request,"))
+        self.assertTrue(all("/starfleetjobs/labels/" in reply[2] for reply in self.sent))
+
+    def test_public_attempt_is_not_repeated_after_lost_signer_ack_and_clear(self):
+        frame = event(1, HANDLE, author=OUTSIDER)
+        self.threads[post_uri(OUTSIDER, "post-1")] = thread_for(frame)
+
+        for failure in (OSError, KeyboardInterrupt):
+            with self.subTest(failure=failure.__name__):
+                path = self.path.with_name(f"{failure.__name__}.sqlite3")
+                active = {}
+                writes = []
+
+                def assign(did, value, *, expected):
+                    self.assertIsNone(expected)
+                    active[did] = value
+                    writes.append(did)
+                    raise failure("lost signer acknowledgment")
+
+                def worker(inbox):
+                    return Pilot(inbox, self.allowed, JOBS, public_claims=True, read=self.read,
+                                 assign=assign, send=self.send, vacancy=lambda: "Available assignment.",
+                                 now=lambda: NOW)
+
+                with Inbox(path, BOT, "test") as inbox:
+                    inbox.ingest_many([frame], self.allowed, public_claims=True)
+                    if failure is OSError:
+                        self.assertEqual(worker(inbox).run_one(), "unknown")
+                    else:
+                        with self.assertRaises(KeyboardInterrupt):
+                            worker(inbox).run_one()
+                self.assertIn(OUTSIDER, active)
+                del active[OUTSIDER]
+                with Inbox(path, BOT, "test") as inbox:
+                    inbox.ingest_many([frame], self.allowed, public_claims=True)
+                    if failure is KeyboardInterrupt:
+                        self.assertEqual(worker(inbox).run_one(), "unknown")
+                    self.assertIsNone(worker(inbox).run_one())
+                self.assertEqual(writes, [OUTSIDER])
+                self.assertEqual(active, {})
+                self.assertEqual(self.sent, [])
+
+    def test_public_assignment_retries_if_no_signer_received_the_request(self):
+        frame = event(1, HANDLE, author=OUTSIDER)
+        self.threads[post_uri(OUTSIDER, "post-1")] = thread_for(frame)
+        attempts = []
+
+        def assign(did, value, *, expected):
+            attempts.append(did)
+            if len(attempts) == 1:
+                raise AssignmentUnavailable("connection refused")
+            self.assignments.append((did, value, expected))
+
+        with Inbox(self.path, BOT, "test") as inbox:
+            inbox.ingest_many([frame], self.allowed, public_claims=True)
+            pilot = Pilot(inbox, self.allowed, JOBS, public_claims=True, read=self.read,
+                          assign=assign, send=self.send, vacancy=lambda: "Available assignment.", now=lambda: NOW)
+            self.assertEqual(pilot.run_one(), "retry")
+            self.assertEqual(inbox.next()["state"], "queued")
+            self.assertEqual(pilot.run_one(), "sent")
+        self.assertEqual(attempts, [OUTSIDER, OUTSIDER])
+        self.assertEqual(len(self.assignments), 1)
+        self.assertEqual(len(self.sent), 1)
+
+    def test_public_assignment_is_not_requeued_after_the_mention_is_deleted(self):
+        frame = event(1, HANDLE, author=OUTSIDER)
+        self.threads[post_uri(OUTSIDER, "post-1")] = thread_for(frame)
+        deleted = event(2, HANDLE, author=OUTSIDER, key="post-1", operation="delete")
+        with Inbox(self.path, BOT, "test") as inbox:
+            inbox.ingest_many([frame], self.allowed, public_claims=True)
+
+            def assign(*args, **kwargs):
+                inbox.ingest_many([deleted], self.allowed, public_claims=True)
+                raise AssignmentUnavailable("connection refused")
+
+            pilot = Pilot(inbox, self.allowed, JOBS, public_claims=True, read=self.read,
+                          assign=assign, send=self.send, vacancy=lambda: "Available assignment.", now=lambda: NOW)
+            self.assertEqual(pilot.run_one(), "retry")
+            self.assertIsNone(pilot.run_one())
+        self.assertEqual(self.sent, [])
+
+    def test_public_assignment_is_not_retried_after_a_rate_limited_reply(self):
+        frame = event(1, HANDLE, author=OUTSIDER)
+        self.threads[post_uri(OUTSIDER, "post-1")] = thread_for(frame)
+
+        def assign(did, value, *, expected):
+            self.assignments.append((did, value, expected))
+
+        def send_rate_limited(*_):
+            raise RateLimitedError("rate limited")
+
+        with Inbox(self.path, BOT, "test") as inbox:
+            inbox.ingest_many([frame], self.allowed, public_claims=True)
+            pilot = Pilot(inbox, self.allowed, JOBS, public_claims=True, read=self.read,
+                          assign=assign, send=send_rate_limited,
+                          vacancy=lambda: "Available assignment.", now=lambda: NOW)
+            self.assertEqual(pilot.run_one(), "retry")
+        with Inbox(self.path, BOT, "test") as inbox:
+            pilot = Pilot(inbox, self.allowed, JOBS, public_claims=True, read=self.read,
+                          assign=assign, send=self.send, vacancy=lambda: "Available assignment.", now=lambda: NOW)
+            self.assertEqual(pilot.run_one(), "sent")
+        self.assertEqual(len(self.assignments), 1)
+        self.assertTrue(self.sent[0][2].startswith("You were assigned the Starfleet Job"))
 
     def test_public_jetstream_filters_collections_but_accepts_any_author(self):
         self.assertEqual(

@@ -16,10 +16,10 @@ import httpx
 from atproto_post import BlueskyClient, BlueskyError
 
 from bot import CONFIG, default_state_db, verify_account
-from utils.bluesky import AccountError, get_account
+from utils.bluesky import AccountError, get_account, post_facets
 from utils.claims import (
-    AssignmentRejected, Inbox, NOT_FOUND, POST, Pilot, jetstream_url, member, read_assignment_policy,
-    suggestion, utc_time, valid_did,
+    AssignmentConflict, AssignmentRejected, AssignmentUnavailable, Inbox, NOT_FOUND, POST, Pilot, jetstream_url,
+    member, read_assignment_policy, suggestion, utc_time, valid_did,
 )
 from utils.session_store import use_session
 from utils.tracery import GenerationError
@@ -31,6 +31,7 @@ COMMIT_BATCH_SIZE = 256
 COMMIT_BATCH_SECONDS = 1.0
 APPVIEW = "did:web:api.bsky.app#bsky_appview"
 BOT_ID = "starfleet-jobs"
+UNCONDITIONAL = object()
 
 
 class SubscriptionRejected(Exception):
@@ -77,14 +78,27 @@ class LabelerSocket:
     def __exit__(self, *exc):
         self.client.close()
 
-    def __call__(self, did: str, value: str | None, *, slot: str = "job"):
+    def __call__(self, did: str, value: str | None, *, slot: str = "job", expected=UNCONDITIONAL):
         path = {"job": "/assignment", "posting": "/assignment/posting"}[slot]
+        request = {"did": did, "value": value}
+        if expected is not UNCONDITIONAL:
+            path += "/conditional"
+            request["expected"] = expected
         try:
-            response = self.client.put(path, json={"did": did, "value": value})
+            response = self.client.put(path, json=request)
+            if response.status_code == 404 and expected is not UNCONDITIONAL:
+                raise AssignmentUnavailable("The labeler has no conditional assignment route")
             if response.status_code == 400 and member(response.json(), "error") == "InvalidAssignment":
                 raise AssignmentRejected
+            if response.status_code == 409 and expected is not UNCONDITIONAL:
+                conflict = response.json()
+                current = member(conflict, "value")
+                if member(conflict, "error") == "LabelChanged" and isinstance(current, str) and 0 < len(current) <= 100:
+                    raise AssignmentConflict(current)
             response.raise_for_status()
             result = response.json()
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as error:
+            raise AssignmentUnavailable("The private signer could not be reached") from error
         except (httpx.HTTPError, ValueError) as error:
             raise OSError("Private labeler request failed") from error
         if (not isinstance(result, dict) or "value" not in result or result["value"] != value
@@ -103,7 +117,7 @@ def single_process(path: Path, action: str):
         os.close(descriptor)
 
 
-def read_stream(stream, inbox, allowed, public_policy):
+def read_stream(stream, inbox, allowed, public_claims):
     from websockets.exceptions import ConnectionClosed
 
     while True:
@@ -123,26 +137,26 @@ def read_stream(stream, inbox, allowed, public_policy):
                 frames.append(frame)
         except ConnectionClosed:
             if frames:
-                inbox.ingest_many(frames, allowed, public_policy=public_policy)
+                inbox.ingest_many(frames, allowed, public_claims=public_claims)
             raise
         if frames:
-            inbox.ingest_many(frames, allowed, public_policy=public_policy)
+            inbox.ingest_many(frames, allowed, public_claims=public_claims)
 
 
-def listen(inbox, origin: str, allowed: set[str], *, public_policy=None):
+def listen(inbox, origin: str, allowed: set[str], *, public_claims=False):
     from websockets.exceptions import InvalidStatus, WebSocketException
     from websockets.sync.client import connect
 
     while True:
-        url = jetstream_url(origin, allowed, inbox.cursor, public_claims=public_policy is not None)
+        url = jetstream_url(origin, allowed, inbox.cursor, public_claims=public_claims)
         try:
             with connect(url, subprotocols=["xrpc.v1.json"], open_timeout=10, close_timeout=5,
                          max_size=256 * 1024) as stream:
                 if stream.subprotocol != "xrpc.v1.json":
                     raise ValueError("Jetstream did not negotiate xrpc.v1.json")
-                scope = "public claims" if public_policy is not None else f"{len(allowed)} pilot account(s)"
+                scope = "random Job requests" if public_claims else f"{len(allowed)} pilot account(s)"
                 print(f"Jetstream connected for {scope}.", flush=True)
-                read_stream(stream, inbox, allowed, public_policy)
+                read_stream(stream, inbox, allowed, public_claims)
         except InvalidStatus as error:
             if error.response.status_code == 400:
                 raise SubscriptionRejected("Jetstream rejected the subscription or saved cursor") from error
@@ -178,7 +192,7 @@ def connected_worker(args, inbox, allowed, account):
             verify_account(client, account)
 
             def reply(parent, root, text):
-                return client.reply_to(parent, text, root=root).uri
+                return client.reply_to(parent, text, facets=post_facets(text), root=root).uri
 
             jobs, postings = read_assignment_policy(args.policy)
             yield Pilot(
@@ -221,16 +235,17 @@ def dry_run(args, allowed):
     jobs, postings = read_assignment_policy(args.policy)
     with TemporaryDirectory(prefix="starfleet-claims-") as temporary:
         with Inbox(Path(temporary) / "inbox.sqlite3", args.bot_did, "local-fixture") as inbox:
-            public_policy = (jobs, postings) if args.public_claims else None
-            inbox.ingest_many(fixture["events"], allowed, public_policy=public_policy)
+            inbox.ingest_many(fixture["events"], allowed, public_claims=args.public_claims)
 
             def read(uri, *, depth):
                 return fixture["threads"][uri]
 
-            def assign(did, value, *, slot="job"):
+            def assign(did, value, *, slot="job", expected=UNCONDITIONAL):
                 action = {"action": "assignment", "did": did, "value": value}
                 if slot != "job":
                     action["slot"] = slot
+                if expected is not UNCONDITIONAL:
+                    action["expected"] = expected
                 print(json.dumps(action))
 
             def send(parent, root, text):
@@ -252,12 +267,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bot-did", required=True)
     parser.add_argument("--allow-did", action="append", default=[], help="DID allowed to request a general vacancy reply")
-    parser.add_argument("--public-claims", action="store_true", help="Accept explicit approved claims from any author")
+    parser.add_argument("--public-claims", action="store_true", help="Accept random Job requests from any author")
     parser.add_argument("--jetstream", default=JETSTREAM, help="Jetstream v2 WebSocket origin")
     parser.add_argument("--inbox", type=Path, help="Private inbox database used by listen and work")
     commands = parser.add_subparsers(dest="action", required=True)
-    listener = commands.add_parser("listen", help="Queue eligible mentions and retain a resume cursor")
-    listener.add_argument("--policy", type=Path, help="Private policy file required for public claims")
+    commands.add_parser("listen", help="Queue eligible mentions and retain a resume cursor")
     worker = commands.add_parser("work", help="Process the queued mentions")
     worker.add_argument("--socket", type=Path, required=True, help="Private assignment Unix socket")
     worker.add_argument("--session-dir", type=Path, help="State directory shared with the scheduled publisher")
@@ -275,8 +289,6 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("Provide distinct verified DIDs for the bot and consenting pilot accounts")
     if args.action != "dry-run" and args.inbox is None:
         parser.error("--inbox is required for listen and work")
-    if args.action == "listen" and args.public_claims and args.policy is None:
-        parser.error("--public-claims listen requires --policy")
 
     try:
         if args.action == "dry-run":
@@ -285,8 +297,7 @@ def main(argv: list[str] | None = None) -> int:
         with Inbox(args.inbox, args.bot_did, args.jetstream.rstrip("/")) as inbox:
             with single_process(args.inbox, args.action):
                 if args.action == "listen":
-                    public_policy = read_assignment_policy(args.policy) if args.public_claims else None
-                    listen(inbox, args.jetstream, allowed, public_policy=public_policy)
+                    listen(inbox, args.jetstream, allowed, public_claims=args.public_claims)
                 else:
                     return work(args, inbox, allowed)
     except KeyboardInterrupt:

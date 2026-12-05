@@ -404,6 +404,27 @@ button.secondary:hover, .compose-link.secondary:hover { background: #2a2037; }
 
 .label-picker::before { background: var(--blue); }
 .label-picker .help { margin: .6rem 0 1.15rem; }
+.label-picker [hidden] { display: none; }
+
+.picker-auth {
+  border-bottom: 1px solid #433850;
+  margin-bottom: 1.25rem;
+  padding-bottom: .6rem;
+}
+
+.picker-signin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .55rem .65rem;
+}
+
+.picker-signin label { flex-basis: 100%; }
+.picker-signin input { flex: 1 1 13rem; max-width: 24rem; min-width: 0; }
+.picker-signin button { min-height: 44px; }
+.picker-auth .actions { align-items: center; }
+.picker-auth .actions p { margin: 0; overflow-wrap: anywhere; }
+.picker-auth [role="status"]:empty { margin: 0; }
 
 .label-slots {
   display: grid;

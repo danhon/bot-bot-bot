@@ -24,7 +24,14 @@ font’s [SIL Open Font License](public/antonio-OFL.txt).
 
 ## Label picker
 
-The [label picker](https://bots.experiments.verylittlegravitas.com/starfleetjobs/labels/) lists the approved Jobs and Postings and opens Bluesky drafts. The claims worker currently processes requests only from `@dev.danhon.com`.
+The [label picker](https://bots.experiments.verylittlegravitas.com/starfleetjobs/labels/)
+lets Bluesky users save or clear one Job and one Posting directly after signing
+in. Sign-in requests the `atproto` identity scope. The picker keeps an
+eight-hour local session and discards OAuth tokens after verifying the account.
+Prefilled Bluesky posts are also available for claiming or clearing labels.
+The label applies to the signed-in or posting account. Subscribe to the
+[Starfleet Jobs Labeler](https://bsky.app/profile/labeler.verylittlegravitas.com)
+to see these labels in Bluesky.
 
 When the approved policy changes, regenerate the picker catalog from the labeler policy with the bot's Python dependencies installed.
 
@@ -39,6 +46,18 @@ Both forms of the path are routed, with `/starfleetjobs` redirecting to `/starfl
 A private Compose service renders shared vacancy pages and their PNG previews
 from the same catalog used by the browser. Only the catalog code appears in
 the URL. The static Python preview continues to use browser-only fragment links.
+
+The picker proxies OAuth and signed-in label changes to a private Compose
+service. Its `picker-state` volume holds the OAuth client key and expiring
+sessions and should be preserved across deploys. The service shares the labeler's
+owner-only socket directory via a read-only bind mount. Set
+`STARFLEET_LABELER_RUNTIME` if the deployed socket lives elsewhere. The
+OAuth callback has a dedicated route so the proxy excludes its query string
+from access logs.
+
+Run `npm --prefix oauth ci && npm --prefix oauth test` for the picker OAuth and
+label API tests. They exercise the official OAuth SDK against a simulated
+provider and leave the published labeler untouched.
 
 Run `make deploy` from `recommender/` in the fleet checkout. The fleet gate
 checks the approval and probes `/healthz` on the public host after the rollout.

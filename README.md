@@ -69,10 +69,10 @@ slot on the timeline and wait for the next UTC slot before resuming.
 The hourly job polls each bot's Bluesky notifications and emails a combined
 report of likes, reposts, replies, quotes, mentions and follows through the
 fleet mailer. The email includes all interactions in Sonde's HTML digest layout
-and in plain text. It runs at :02, covers the preceding completed
-hour and includes each bot even when it received zero interactions. The job
-preserves the read state of the notifications in Bluesky. If the job misses a
-run, the next report resumes at the last successful delivery.
+and in plain text. It runs at :02 and covers the preceding completed hour.
+It emails only when at least one bot received an interaction. Every successful
+check advances the checkpoint and preserves the read state of the notifications
+in Bluesky. After a missed run, the next check starts at that checkpoint.
 
 Use the normal unit installation before enabling the timer.
 

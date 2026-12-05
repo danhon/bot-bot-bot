@@ -94,22 +94,39 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(pages.call_count, 2)
 
     def test_report_retries_a_failed_hour_once_and_resumes_after_it(self):
-        read = Mock(return_value={"Starfleet Jobs": [], "Star Trek: Grand Designs": []})
+        event = Interaction("like", "reader.bsky.social", START, "https://bsky.app/profile/example")
+        read = Mock(return_value={"Starfleet Jobs": [event], "Star Trek: Grand Designs": []})
         send = Mock(side_effect=[OSError("mail failed"), None, None])
         with TemporaryDirectory() as directory:
             database = Path(directory) / "report.sqlite3"
             with self.assertRaises(OSError):
                 run_report(database, END, read, send)
-            self.assertTrue(run_report(database, END, read, send))
-            self.assertFalse(run_report(database, END, read, send))
-            self.assertTrue(run_report(database, END + timedelta(hours=2), read, send))
+            self.assertEqual(run_report(database, END, read, send), 1)
+            self.assertIsNone(run_report(database, END, read, send))
+            self.assertEqual(run_report(database, END + timedelta(hours=2), read, send), 1)
         self.assertEqual([call.args for call in read.call_args_list], [
             (START, END), (START, END), (END, END + timedelta(hours=2)),
         ])
         self.assertEqual(send.call_count, 3)
-        self.assertIn("0 interactions", send.call_args.args[0])
+        self.assertIn("1 interaction", send.call_args.args[0])
         self.assertIn("Starfleet Jobs", send.call_args.args[1])
         self.assertIn("Star Trek: Grand Designs", send.call_args.args[1])
+
+    def test_empty_hour_advances_the_checkpoint_without_sending_mail(self):
+        event = Interaction("like", "reader.bsky.social", END, "https://bsky.app/profile/example")
+        read = Mock(side_effect=[
+            {"Starfleet Jobs": [], "Star Trek: Grand Designs": []},
+            {"Starfleet Jobs": [], "Star Trek: Grand Designs": [event]},
+        ])
+        send = Mock()
+        with TemporaryDirectory() as directory:
+            database = Path(directory) / "report.sqlite3"
+            self.assertEqual(run_report(database, END, read, send), 0)
+            send.assert_not_called()
+            self.assertIsNone(run_report(database, END, read, send))
+            self.assertEqual(run_report(database, END + timedelta(hours=1), read, send), 1)
+        read.assert_called_with(END, END + timedelta(hours=1))
+        send.assert_called_once()
 
     def test_composes_sonde_cards_for_every_interaction_type(self):
         href = "https://bsky.app/profile/reader.bsky.social/post/test?x=1&y=2"

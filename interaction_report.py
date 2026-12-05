@@ -183,7 +183,8 @@ def send_report(fleet_alert: Path, subject: str, body: str, html: str) -> None:
     )
 
 
-def run_report(database: Path, end: datetime, read, send) -> bool:
+def run_report(database: Path, end: datetime, read, send) -> int | None:
+    """Return the number of interactions covered, or None if already covered."""
     # Systemd serializes timer runs. The transaction also protects manual reruns.
     with closing(sqlite3.connect(database, timeout=30)) as connection:
         with connection:
@@ -198,10 +199,13 @@ def run_report(database: Path, end: datetime, read, send) -> bool:
             last = connection.execute("SELECT covered_through FROM checkpoint WHERE id = 1").fetchone()
             start = datetime.fromisoformat(last[0])
             if start >= end:
-                return False
-            send(*compose_report(start, end, read(start, end)))
+                return None
+            accounts = read(start, end)
+            count = sum(map(len, accounts.values()))
+            if count:
+                send(*compose_report(start, end, accounts))
             connection.execute("UPDATE checkpoint SET covered_through = ? WHERE id = 1", (end.isoformat(),))
-    return True
+    return count
 
 
 def main() -> int:
@@ -229,10 +233,14 @@ def main() -> int:
                 print(html, end="")
             else:
                 print(subject, body, sep="\n\n", end="")
-        elif run_report(args.state_dir / "report.sqlite3", end, read, send):
-            print(f"Sent interaction report through {end.isoformat()}")
         else:
-            print("This hour's interaction report has already been sent")
+            count = run_report(args.state_dir / "report.sqlite3", end, read, send)
+            if count is None:
+                print("This hour has already been checked for interactions")
+            elif count == 0:
+                print(f"No interactions through {end.isoformat()}. Skipped email.")
+            else:
+                print(f"Sent interaction report through {end.isoformat()}")
     except httpx.HTTPStatusError as exc:
         code = notification_error(exc.response) or "no XRPC error code"
         print(f"Bluesky notifications returned HTTP {exc.response.status_code} ({code})", file=sys.stderr)

@@ -1,0 +1,11 @@
+[Unit]
+Description=Join Starfleet LCARS posts at 9 a.m. and 3 p.m. Pacific
+
+[Timer]
+OnCalendar=*-*-* 09:00:00 America/Los_Angeles
+OnCalendar=*-*-* 15:00:00 America/Los_Angeles
+AccuracySec=1s
+Unit=bot-bot-bot-starfleet-cards.service
+
+[Install]
+WantedBy=timers.target

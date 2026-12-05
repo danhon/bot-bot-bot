@@ -1,0 +1,18 @@
+[Unit]
+Description=Publish four LCARS vacancies to Join Starfleet
+OnFailure=fleet-alert@%n.service
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/dev/bot-bot-bot-cards
+EnvironmentFile=%h/dev/bot-bot-bot-live/.env
+EnvironmentFile=-%h/.config/bot-bot-bot/starfleet-cards.env
+ExecStart=%h/dev/reverse-proxy/scripts/box-gate --mem-mb 2048 --max-wait 300 --max-run 180 -- %h/dev/bot-bot-bot-cards/.venv/bin/python -u bot.py --state-db %h/.local/state/bot-bot-bot/posts.sqlite3 publish-cards starfleet-jobs
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+Nice=19
+MemoryMax=768M
+MemorySwapMax=0
+TimeoutStartSec=9min

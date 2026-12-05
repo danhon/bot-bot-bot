@@ -8,3 +8,7 @@ pilots:
     issue: 10
     until: 2026-12-31
     why: Private Tailscale previews for grammar and label review during the editor split.
+  - match: [starfleet-claims-listen, starfleet-claims-posting-worker]
+    issue: 5
+    until: 2026-12-19
+    why: Allowlisted Jetstream trial for Job and Posting claims and restart recovery.

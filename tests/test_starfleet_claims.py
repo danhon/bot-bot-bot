@@ -3,6 +3,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
+from unittest.mock import Mock
+
 from atproto_post import AmbiguousWriteError
 
 from utils.claims import Inbox, Pilot, jetstream_url, read_job_policy, suggestion
@@ -106,6 +108,78 @@ class PilotTests(unittest.TestCase):
             send=kwargs.get("send", self.send), vacancy=lambda: "Maintain the shields. #Starfleet",
             now=lambda: NOW,
         )
+
+    def test_poll_only_applies_known_self_service_commands_after_activation(self):
+        posting = "sf-posting-tranquility-base"
+        jobs = {}
+        postings = {}
+
+        def assign(author, value, *, slot="job"):
+            target = jobs if slot == "job" else postings
+            if value is None:
+                target.pop(author, None)
+            else:
+                target[author] = value
+
+        def make_worker(inbox):
+            return Pilot(inbox, None, JOBS, read=self.read, assign=assign, send=self.send,
+                         vacancy=Mock(side_effect=AssertionError("Public claims must ignore ordinary mentions")),
+                         postings={posting: "Tranquility Base"}, now=lambda: NOW)
+
+        def note(seq, command, author=OUTSIDER, **kwargs):
+            frame = event(seq, f"{HANDLE} {command}", author=author, **kwargs)
+            post = thread_for(frame)["thread"]["post"]
+            self.threads[post["uri"]] = thread_for(frame)
+            return {**post, "reason": "mention", "indexedAt": frame["payload"]["time"]}
+
+        started = NOW - timedelta(minutes=2)
+        after_start = started + timedelta(seconds=1)
+        old = note(1, "remove", at=started - timedelta(seconds=1))
+        job = note(2, "claim sf-ens-artifact-curator", at=after_start)
+        station = note(3, f"posting {posting}.", at=after_start + timedelta(seconds=1))
+        general = note(4, "are there openings?", at=after_start)
+        unknown = note(5, "claim sf-ens-does-not-exist", at=after_start)
+        forged = note(6, "remove", author=AUTHOR, at=after_start)
+        forged["author"] = {"did": OUTSIDER}
+        unverified = note(7, "remove", at=after_start, facets=[])
+        fetch = Mock(side_effect=AssertionError("First poll must not read old notifications"))
+        with Inbox(self.path, BOT, "notifications") as inbox:
+            worker = make_worker(inbox)
+            inbox.poll(fetch, worker.accepts_notification, started)
+            fetch.assert_not_called()
+            pages = Mock(side_effect=[{"notifications": [station, general, unknown, forged, unverified], "cursor": "next"},
+                                      {"notifications": [job, old]}])
+            inbox.poll(pages, worker.accepts_notification, NOW)
+            self.assertEqual([call.args for call in pages.call_args_list], [(None,), ("next",)])
+            self.assertEqual([worker.run_one(), worker.run_one(), worker.run_one()], ["sent", "sent", None])
+            self.assertEqual(jobs, {OUTSIDER: "sf-ens-artifact-curator"})
+            self.assertEqual(postings, {OUTSIDER: posting})
+        clear = note(8, "posting remove", at=NOW - timedelta(seconds=5))
+        with Inbox(self.path, BOT, "notifications") as inbox:
+            worker = make_worker(inbox)
+            inbox.poll(lambda _: {"notifications": [clear, station, job]}, worker.accepts_notification,
+                       NOW + timedelta(seconds=15))
+            self.assertEqual([worker.run_one(), worker.run_one()], ["sent", None])
+            self.assertEqual(jobs, {OUTSIDER: "sf-ens-artifact-curator"})
+            self.assertEqual(postings, {})
+        self.assertEqual(len(self.sent), 3)
+        self.assertTrue(all("#" not in text for _, _, text in self.sent))
+
+    def test_poll_keeps_watermark_and_inbox_on_page_failure(self):
+        started = NOW - timedelta(minutes=2)
+        frame = event(1, f"{HANDLE} remove", at=NOW - timedelta(seconds=5))
+        post = thread_for(frame)["thread"]["post"]
+        note = {**post, "reason": "mention", "indexedAt": frame["payload"]["time"]}
+        with Inbox(self.path, BOT, "notifications") as inbox:
+            accept = lambda author, body: author == AUTHOR
+            inbox.poll(Mock(), accept, started)
+            failed_fetch = Mock(side_effect=[{"notifications": [note], "cursor": "next"}, OSError()])
+            with self.assertRaises(OSError):
+                inbox.poll(failed_fetch, accept, NOW)
+            self.assertIsNone(inbox.next())
+        with Inbox(self.path, BOT, "notifications") as inbox:
+            inbox.poll(lambda _: {"notifications": [note]}, accept, NOW + timedelta(seconds=30))
+            self.assertEqual(inbox.next()["uri"], post["uri"])
 
     def test_inbox_is_owner_only_even_with_a_permissive_operator_umask(self):
         import os

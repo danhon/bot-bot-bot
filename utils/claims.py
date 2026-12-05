@@ -26,6 +26,7 @@ JOB = r"sf-(?:ens|ltjg|lt|ltcmdr|cmdr)-[a-z-]{1,90}"
 POSTING = r"sf-posting-[a-z-]{1,89}"
 MAX_AGE = timedelta(minutes=15)
 INDEX_GRACE = timedelta(seconds=30)
+NOTIFICATION_OVERLAP = timedelta(minutes=1)
 USAGE = "Mention me with claim <job-code>, switch <job-code>, or remove. Choose a code from the Starfleet Jobs catalog."
 
 
@@ -147,7 +148,61 @@ def suggestion(config: Path) -> str:
     return strip_hashtags(text)
 
 
+def command_words(body):
+    return body.casefold().removesuffix(".").split()
+
+
+def is_known_claim(body, jobs, postings):
+    match command_words(body):
+        case ["remove"]:
+            return True
+        case ["claim" | "switch", code]:
+            return code in jobs
+        case ["posting", code]:
+            return bool(postings) and (code == "remove" or code in postings)
+        case _:
+            return False
+
+
+def notification_mentions(fetch, bot_did, start, end, accept):
+    cursor = None
+    seen_cursors = set()
+    while True:
+        page = fetch(cursor)
+        notes = member(page, "notifications")
+        if not isinstance(notes, list):
+            raise ValueError("Expected a Bluesky notification page")
+        older = bool(notes)
+        for note in notes:
+            indexed = utc_time(member(note, "indexedAt"))
+            if indexed < start:
+                continue
+            older = False
+            if indexed >= end or member(note, "reason") not in ("mention", "reply"):
+                continue
+            ref = strong_ref(note)
+            author = member(member(note, "author"), "did")
+            record = member(note, "record")
+            if (ref is None or not valid_did(author) or author == bot_did
+                    or ref.uri.split("/")[2] != author or member(record, "$type") != POST):
+                continue
+            body = mention_body(record, bot_did)
+            if body is not None and accept(author, body):
+                delta = indexed - datetime(1970, 1, 1, tzinfo=UTC)
+                seq = (delta.days * 86400 + delta.seconds) * 1_000_000 + delta.microseconds
+                yield ref.uri, ref.cid, author, seq, indexed.isoformat()
+        cursor = member(page, "cursor")
+        if older or not cursor:
+            return
+        if not isinstance(cursor, str) or cursor in seen_cursors:
+            raise ValueError("Bluesky returned an invalid or repeated notification cursor")
+        seen_cursors.add(cursor)
+
+
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS notification_scan (
+    id INTEGER PRIMARY KEY CHECK (id = 1), started TEXT NOT NULL, covered_through TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS stream (
     id INTEGER PRIMARY KEY CHECK (id = 1), bot_did TEXT NOT NULL, source TEXT NOT NULL, cursor INTEGER
 );
@@ -186,7 +241,7 @@ class Inbox:
                 self.db.execute("INSERT OR IGNORE INTO stream VALUES (1, ?, ?, NULL)", (self.bot_did, self.source))
                 row = self.db.execute("SELECT bot_did, source FROM stream WHERE id = 1").fetchone()
                 if tuple(row) != (self.bot_did, self.source):
-                    raise ValueError("The inbox belongs to another bot or Jetstream endpoint")
+                    raise ValueError("The inbox belongs to another bot or intake source")
         except BaseException:
             self.db.close()
             raise
@@ -235,9 +290,29 @@ class Inbox:
                 )
             self.db.execute("UPDATE stream SET cursor = ? WHERE id = 1", (seq,))
 
+    def poll(self, fetch, accept, end):
+        with self.db:
+            self.db.execute("INSERT OR IGNORE INTO notification_scan VALUES (1, ?, ?)",
+                            (end.isoformat(), end.isoformat()))
+        first, previous = self.db.execute(
+            "SELECT started, covered_through FROM notification_scan WHERE id = 1"
+        ).fetchone()
+        through = utc_time(previous)
+        if through >= end:
+            return
+        start = max(utc_time(first), through - NOTIFICATION_OVERLAP, end - MAX_AGE)
+        pending = list(notification_mentions(fetch, self.bot_did, start, end, accept))
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            self.db.executemany(
+                "INSERT INTO inbox (uri, cid, author, seq, event_time) VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT (uri) DO NOTHING", pending,
+            )
+            self.db.execute("UPDATE notification_scan SET covered_through = ? WHERE id = 1", (end.isoformat(),))
+
     def next(self):
         return self.db.execute(
-            "SELECT * FROM inbox WHERE state IN ('queued', 'sending') ORDER BY seq LIMIT 1"
+            "SELECT * FROM inbox WHERE state IN ('queued', 'sending') ORDER BY seq, uri LIMIT 1"
         ).fetchone()
 
     def record(self, item, state: str, *, text: str | None = None, reply: str | None = None,
@@ -264,6 +339,11 @@ class Pilot:
         self.vacancy = vacancy
         self.now = now
 
+    def accepts_notification(self, author, body):
+        if self.allowed is None:
+            return is_known_claim(body, self.jobs, self.postings)
+        return author in self.allowed
+
     def run_one(self):
         item = self.inbox.next()
         if item is None:
@@ -280,7 +360,8 @@ class Pilot:
     def process(self, item):
         age = self.now() - utc_time(item["event_time"])
         author = item["author"]
-        if author not in self.allowed or not -timedelta(seconds=30) <= age <= MAX_AGE:
+        if (self.allowed is not None and author not in self.allowed
+                or not -timedelta(seconds=30) <= age <= MAX_AGE):
             return self.inbox.record(item, "skipped")
 
         thread = member(self.read(item["uri"], depth=0), "thread")
@@ -301,7 +382,7 @@ class Pilot:
         root = expected if isinstance(record, dict) and "reply" not in record else strong_ref(
             member(member(record, "reply"), "root")
         )
-        if body is None or root is None:
+        if body is None or root is None or not self.accepts_notification(author, body):
             return self.inbox.record(item, "skipped")
         current = self.inbox.next()
         if current is None or current["uri"] != item["uri"] or current["state"] != "queued":
@@ -331,7 +412,7 @@ class Pilot:
         return "reconcile"
 
     def response(self, author: str, body: str) -> str:
-        words = body.casefold().split()
+        words = command_words(body)
         if words and words[0] == "posting":
             if not self.postings:
                 return "Posting claims are currently closed."

@@ -20,8 +20,7 @@
       </div>
     </header>
     <section class="panel label-picker" aria-label="Choose a Starfleet label">
-      <p class="pilot-scope" id="pilot-scope">During the pilot, only <a class="section-link" href="https://bsky.app/profile/dev.danhon.com">@dev.danhon.com</a> can claim labels.</p>
-      <p class="help">You can have one Job and one Posting. Each button opens a separate Bluesky draft for review.</p>
+      <p class="help" id="claim-help">You can have one Job and one Posting. Send the prefilled Bluesky post to set or clear a label on your own account. The post and label are public.</p>
       <div class="label-slots">
         <div class="label-slot">
           <label for="job-label">Job</label>
@@ -29,7 +28,10 @@
             <option value="">Choose a Job</option>
           </select>
           <output for="job-label" class="selection-name" hidden></output>
-          <a class="compose-link" id="job-claim" role="link" target="_blank" rel="noopener noreferrer" aria-disabled="true" aria-describedby="pilot-scope">Claim Job on Bluesky</a>
+          <div class="actions">
+            <a class="compose-link" id="job-claim" role="link" target="_blank" rel="noopener noreferrer" aria-disabled="true" aria-describedby="claim-help">Claim Job on Bluesky</a>
+            <a class="compose-link secondary" id="job-clear" href="https://bsky.app/intent/compose?text=%40joinstarfleet.bsky.social%20remove" target="_blank" rel="noopener noreferrer" aria-describedby="claim-help">Clear Job on Bluesky</a>
+          </div>
         </div>
         <div class="label-slot">
           <label for="posting-label">Posting</label>
@@ -37,11 +39,14 @@
             <option value="">Choose a duty station</option>
           </select>
           <output for="posting-label" class="selection-name" hidden></output>
-          <a class="compose-link" id="posting-claim" role="link" target="_blank" rel="noopener noreferrer" aria-disabled="true" aria-describedby="pilot-scope">Claim Posting on Bluesky</a>
+          <div class="actions">
+            <a class="compose-link" id="posting-claim" role="link" target="_blank" rel="noopener noreferrer" aria-disabled="true" aria-describedby="claim-help">Claim Posting on Bluesky</a>
+            <a class="compose-link secondary" id="posting-clear" href="https://bsky.app/intent/compose?text=%40joinstarfleet.bsky.social%20posting%20remove" target="_blank" rel="noopener noreferrer" aria-describedby="claim-help">Clear Posting on Bluesky</a>
+          </div>
         </div>
       </div>
     </section>
-    <footer><a href="https://bsky.app/profile/labeler.verylittlegravitas.com">Starfleet Jobs Labeler</a></footer>
+    <footer><a href="https://bsky.app/profile/labeler.verylittlegravitas.com">Subscribe to the Starfleet Jobs Labeler</a></footer>
   </main>
 </body>
 </html>

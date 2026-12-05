@@ -288,13 +288,13 @@ button, .compose-link {
 button:hover, .compose-link:hover { background: #ffca9e; }
 button:disabled { cursor: default; opacity: .65; }
 
-button.secondary {
+button.secondary, .compose-link.secondary {
   border-color: var(--lilac);
   background: transparent;
   color: var(--lilac);
 }
 
-button.secondary:hover { background: #2a2037; }
+button.secondary:hover, .compose-link.secondary:hover { background: #2a2037; }
 
 .schematic { display: none; }
 
@@ -405,14 +405,6 @@ button.secondary:hover { background: #2a2037; }
 .label-picker::before { background: var(--blue); }
 .label-picker .help { margin: .6rem 0 1.15rem; }
 
-.pilot-scope {
-  margin: 0;
-  padding: .65rem .8rem;
-  border-inline-start: .25rem solid var(--coral);
-  background: var(--field);
-  line-height: 1.5;
-}
-
 .label-slots {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
@@ -447,7 +439,7 @@ button.secondary:hover { background: #2a2037; }
   overflow-wrap: anywhere;
 }
 
-.label-slot .compose-link { margin-top: .8rem; }
+.label-slot .actions { margin-top: .8rem; }
 
 .label-slot .compose-link[aria-disabled="true"] {
   background: var(--panel);

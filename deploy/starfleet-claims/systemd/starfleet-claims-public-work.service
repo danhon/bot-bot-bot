@@ -1,0 +1,20 @@
+[Unit]
+Description=Apply public Starfleet label claims and acknowledge them on Bluesky
+After=network-online.target
+OnFailure=fleet-alert@%n.service
+
+[Service]
+Type=exec
+WorkingDirectory=%h/dev/bot-bot-bot-claims
+EnvironmentFile=%h/dev/bot-bot-bot-live/.env
+ExecStart=%h/dev/bot-bot-bot-claims/.venv/bin/python -B -u starfleet_claims.py --bot-did did:plc:xgw2utvj5ggkl4zmvbvmkytd --public-claims --inbox %h/.local/state/bot-bot-bot/starfleet-claims/inbox.sqlite3 work --follow --socket %h/.local/share/starfleet-labeler/claims-runtime/write.sock --policy %h/.local/share/starfleet-labeler/label-policies.json --session-dir %h/.local/state/bot-bot-bot
+Restart=on-failure
+RestartSec=10s
+UMask=0077
+Nice=19
+MemoryMax=128M
+MemorySwapMax=0
+TimeoutStopSec=10s
+
+[Install]
+WantedBy=default.target

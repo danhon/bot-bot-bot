@@ -202,6 +202,51 @@ class PilotTests(unittest.TestCase):
         self.assertIn(station, self.sent[1][2])
         self.assertIn("Posting", self.sent[4][2])
 
+    def test_public_commands_survive_replay_and_only_label_the_author(self):
+        job = "sf-ens-artifact-curator"
+        posting = "sf-posting-tranquility-base"
+        postings = {posting: "Posting · Tranquility Base"}
+        frames = [event(seq, f"{HANDLE} {body}", author=OUTSIDER) for seq, body in enumerate((
+            f"claim {job}", f"posting {posting}", f"claim {job} for {AUTHOR}",
+            "please suggest a vacancy", "claim sf-ens-unapproved", "posting remove.", "remove",
+        ), 1)]
+        draft = event(8, f"{HANDLE} claim {job}", author=OUTSIDER, key="edited")
+        replaced = event(9, f"{HANDLE} remove", author=OUTSIDER, key="edited", operation="update")
+        for frame in frames:
+            self.threads[post_uri(OUTSIDER, frame["payload"]["rkey"])] = thread_for(frame)
+        # The AppView recheck has the same ref but lacks the actual opt-in.
+        revoked = event(10, f"{HANDLE} claim {job}", author=OUTSIDER)
+        thread = thread_for(revoked)
+        thread["thread"]["post"]["record"] = {**revoked["payload"]["record"], "text": f"{HANDLE} hi"}
+        self.threads[post_uri(OUTSIDER, "post-10")] = thread
+
+        with Inbox(self.path, BOT, "test") as inbox:
+            inbox.ingest_many([*frames, draft, replaced, revoked], self.allowed, public_policy=(JOBS, postings))
+            self.assertEqual(inbox.cursor, 10)
+
+        def assign(did, value, *, slot="job"):
+            self.assignments.append((slot, did, value))
+
+        with Inbox(self.path, BOT, "test") as inbox:
+            inbox.ingest_many(frames, self.allowed, public_policy=(JOBS, postings))
+            pilot = Pilot(inbox, self.allowed, JOBS, postings=postings, public_claims=True,
+                          read=self.read, assign=assign, send=self.send,
+                          vacancy=lambda: "Available assignment.", now=lambda: NOW)
+            self.assertEqual([pilot.run_one() for _ in range(6)], ["sent"] * 4 + ["skipped", None])
+
+        self.assertEqual(self.assignments, [
+            ("job", OUTSIDER, job), ("posting", OUTSIDER, posting),
+            ("posting", OUTSIDER, None), ("job", OUTSIDER, None),
+        ])
+        self.assertEqual(len(self.sent), 4)
+
+    def test_public_jetstream_filters_collections_but_accepts_any_author(self):
+        self.assertEqual(
+            jetstream_url("wss://jetstream.us-west.bsky.network", {AUTHOR}, 12, public_claims=True),
+            "wss://jetstream.us-west.bsky.network/xrpc/network.bsky.jetstream.subscribeEvents"
+            "?collections=app.bsky.feed.post&kinds=commit&cursor=12",
+        )
+
     def test_refetch_skips_edited_and_gated_posts_and_checks_author(self):
         with Inbox(self.path, BOT, "test") as inbox:
             for seq in range(1, 4):

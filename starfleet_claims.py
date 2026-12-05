@@ -1,4 +1,4 @@
-"""Run the allowlisted Starfleet Jobs mentions pilot."""
+"""Process opt-in Starfleet Jobs claims from Bluesky mentions."""
 
 import argparse
 from contextlib import contextmanager
@@ -10,7 +10,7 @@ import sqlite3
 import stat
 import sys
 from tempfile import TemporaryDirectory
-from time import sleep
+from time import monotonic, sleep
 
 import httpx
 from atproto_post import BlueskyClient, BlueskyError
@@ -26,8 +26,15 @@ from utils.tracery import GenerationError
 
 
 JETSTREAM = "wss://jetstream.us-west.bsky.network"
+JETSTREAM_INFO = "network.bsky.jetstream.subscribeEvents#info"
+COMMIT_BATCH_SIZE = 256
+COMMIT_BATCH_SECONDS = 1.0
 APPVIEW = "did:web:api.bsky.app#bsky_appview"
 BOT_ID = "starfleet-jobs"
+
+
+class SubscriptionRejected(Exception):
+    """Jetstream rejected the request or its saved resume position."""
 
 
 class AppView:
@@ -96,20 +103,50 @@ def single_process(path: Path, action: str):
         os.close(descriptor)
 
 
-def listen(inbox, origin: str, allowed: set[str]):
-    from websockets.exceptions import WebSocketException
+def read_stream(stream, inbox, allowed, public_policy):
+    from websockets.exceptions import ConnectionClosed
+
+    while True:
+        frames = []
+        deadline = monotonic() + COMMIT_BATCH_SECONDS
+        try:
+            while len(frames) < COMMIT_BATCH_SIZE:
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    break
+                try:
+                    frame = json.loads(stream.recv(timeout=remaining))
+                except TimeoutError:
+                    break
+                if member(member(frame, "payload"), "$type") == JETSTREAM_INFO:
+                    raise SubscriptionRejected("Jetstream could not resume at the saved cursor")
+                frames.append(frame)
+        except ConnectionClosed:
+            if frames:
+                inbox.ingest_many(frames, allowed, public_policy=public_policy)
+            raise
+        if frames:
+            inbox.ingest_many(frames, allowed, public_policy=public_policy)
+
+
+def listen(inbox, origin: str, allowed: set[str], *, public_policy=None):
+    from websockets.exceptions import InvalidStatus, WebSocketException
     from websockets.sync.client import connect
 
     while True:
-        url = jetstream_url(origin, allowed, inbox.cursor)
+        url = jetstream_url(origin, allowed, inbox.cursor, public_claims=public_policy is not None)
         try:
             with connect(url, subprotocols=["xrpc.v1.json"], open_timeout=10, close_timeout=5,
                          max_size=256 * 1024) as stream:
                 if stream.subprotocol != "xrpc.v1.json":
                     raise ValueError("Jetstream did not negotiate xrpc.v1.json")
-                print(f"Jetstream connected for {len(allowed)} pilot account(s).", flush=True)
-                for message in stream:
-                    inbox.ingest(json.loads(message), allowed)
+                scope = "public claims" if public_policy is not None else f"{len(allowed)} pilot account(s)"
+                print(f"Jetstream connected for {scope}.", flush=True)
+                read_stream(stream, inbox, allowed, public_policy)
+        except InvalidStatus as error:
+            if error.response.status_code == 400:
+                raise SubscriptionRejected("Jetstream rejected the subscription or saved cursor") from error
+            print(f"Jetstream connection failed (HTTP {error.response.status_code}). Retrying.", file=sys.stderr)
         except (OSError, TimeoutError, WebSocketException, ValueError) as error:
             print(f"Jetstream disconnected ({type(error).__name__}). Resuming from the saved cursor.",
                   file=sys.stderr)
@@ -129,7 +166,7 @@ def connected_worker(args, inbox, allowed, account):
 
         def access_token():
             if current is None or current.did != account.did:
-                raise AccountError("No verified pilot session")
+                raise AccountError("No verified Bluesky session")
             return current.access_jwt
 
         with (
@@ -147,13 +184,14 @@ def connected_worker(args, inbox, allowed, account):
             yield Pilot(
                 inbox, allowed, jobs, read=AppView(http, account.pds, access_token),
                 assign=assign, send=reply, vacancy=lambda: suggestion(args.config), postings=postings,
+                public_claims=args.public_claims,
             )
 
 
 def work(args, inbox, allowed):
     account = get_account(BOT_ID, require_did=True)
     if account.did != args.bot_did:
-        raise AccountError("The pilot bot DID differs from the verified publisher account")
+        raise AccountError("The bot DID differs from the verified publisher account")
     while True:
         if inbox.next() is None:
             if not args.follow:
@@ -168,9 +206,9 @@ def work(args, inbox, allowed):
             status = "retry"
 
         if status in ("failed", "unknown"):
-            print(f"Pilot request outcome {status}. Consult the private inbox.", file=sys.stderr)
+            print(f"Claim request outcome {status}. Consult the private inbox.", file=sys.stderr)
         if status == "retry":
-            print("Pilot temporarily unable to process the oldest queued request", file=sys.stderr)
+            print("Claims worker temporarily unable to process the oldest queued request", file=sys.stderr)
             if not args.follow:
                 return 1
             sleep(5)
@@ -183,8 +221,8 @@ def dry_run(args, allowed):
     jobs, postings = read_assignment_policy(args.policy)
     with TemporaryDirectory(prefix="starfleet-claims-") as temporary:
         with Inbox(Path(temporary) / "inbox.sqlite3", args.bot_did, "local-fixture") as inbox:
-            for frame in fixture["events"]:
-                inbox.ingest(frame, allowed)
+            public_policy = (jobs, postings) if args.public_claims else None
+            inbox.ingest_many(fixture["events"], allowed, public_policy=public_policy)
 
             def read(uri, *, depth):
                 return fixture["threads"][uri]
@@ -201,7 +239,8 @@ def dry_run(args, allowed):
 
             clock = {"now": lambda: utc_time(fixture["now"])} if "now" in fixture else {}
             pilot = Pilot(inbox, allowed, jobs, read=read, assign=assign, send=send,
-                          vacancy=lambda: suggestion(args.config), postings=postings, **clock)
+                          vacancy=lambda: suggestion(args.config), postings=postings,
+                          public_claims=args.public_claims, **clock)
             while (status := pilot.run_one()) is not None:
                 if status in ("retry", "failed", "unknown"):
                     print(f"Dry run ended with outcome {status}", file=sys.stderr)
@@ -212,11 +251,13 @@ def dry_run(args, allowed):
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bot-did", required=True)
-    parser.add_argument("--allow-did", action="append", required=True, help="DID of a consenting pilot account")
+    parser.add_argument("--allow-did", action="append", default=[], help="DID allowed to request a general vacancy reply")
+    parser.add_argument("--public-claims", action="store_true", help="Accept explicit approved claims from any author")
     parser.add_argument("--jetstream", default=JETSTREAM, help="Jetstream v2 WebSocket origin")
     parser.add_argument("--inbox", type=Path, help="Private inbox database used by listen and work")
     commands = parser.add_subparsers(dest="action", required=True)
-    commands.add_parser("listen", help="Listen for allowed authors and queue mentions with a cursor")
+    listener = commands.add_parser("listen", help="Queue eligible mentions and retain a resume cursor")
+    listener.add_argument("--policy", type=Path, help="Private policy file required for public claims")
     worker = commands.add_parser("work", help="Process the queued mentions")
     worker.add_argument("--socket", type=Path, required=True, help="Private assignment Unix socket")
     worker.add_argument("--session-dir", type=Path, help="State directory shared with the scheduled publisher")
@@ -228,28 +269,36 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--config", type=Path, default=CONFIG)
     args = parser.parse_args(argv)
     allowed = set(args.allow_did)
+    if not allowed and not args.public_claims:
+        parser.error("Provide --public-claims or at least one --allow-did")
     if not valid_did(args.bot_did) or args.bot_did in allowed or not all(map(valid_did, allowed)):
         parser.error("Provide distinct verified DIDs for the bot and consenting pilot accounts")
     if args.action != "dry-run" and args.inbox is None:
         parser.error("--inbox is required for listen and work")
+    if args.action == "listen" and args.public_claims and args.policy is None:
+        parser.error("--public-claims listen requires --policy")
 
     try:
         if args.action == "dry-run":
             return dry_run(args, allowed)
-        jetstream_url(args.jetstream, allowed, None)
+        jetstream_url(args.jetstream, allowed, None, public_claims=args.public_claims)
         with Inbox(args.inbox, args.bot_did, args.jetstream.rstrip("/")) as inbox:
             with single_process(args.inbox, args.action):
                 if args.action == "listen":
-                    listen(inbox, args.jetstream, allowed)
+                    public_policy = read_assignment_policy(args.policy) if args.public_claims else None
+                    listen(inbox, args.jetstream, allowed, public_policy=public_policy)
                 else:
                     return work(args, inbox, allowed)
     except KeyboardInterrupt:
         return 0
+    except SubscriptionRejected as error:
+        print(f"Starfleet claims {args.action} failed: {error}", file=sys.stderr)
+        return 1
     except (AccountError, GenerationError, ValueError) as error:
-        print(f"Starfleet pilot {args.action} failed ({type(error).__name__})", file=sys.stderr)
+        print(f"Starfleet claims {args.action} failed ({type(error).__name__})", file=sys.stderr)
         return 1
     except (OSError, sqlite3.Error, KeyError, TypeError) as error:
-        print(f"Starfleet pilot {args.action} failed ({type(error).__name__})", file=sys.stderr)
+        print(f"Starfleet claims {args.action} failed ({type(error).__name__})", file=sys.stderr)
         return 1
 
 

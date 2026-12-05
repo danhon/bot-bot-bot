@@ -1,0 +1,6 @@
+service: bot-bot-bot-starfleet-cards
+kind: job
+compose: none
+units: systemd
+audience: readers
+uses: [fleet_alert, atproto-post]

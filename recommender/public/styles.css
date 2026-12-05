@@ -417,9 +417,15 @@ button.secondary:hover, .compose-link.secondary:hover { background: #2a2037; }
 
 .label-guide::before { border-radius: 0 0 0 2.25rem; background: var(--coral); }
 .label-guide h2 { margin: 0; color: var(--coral); }
+.label-guide h3 { margin: 1.2rem 0 0; }
 .label-guide ol { margin: .7rem 0; padding-inline-start: 1.4rem; }
 .label-guide li { margin-block: .4rem; }
 .label-guide p { margin: .7rem 0 0; color: var(--muted); }
+.label-guide [role="status"] { overflow-wrap: anywhere; }
+.label-guide [role="status"]:empty { margin: 0; }
+.label-guide form { margin-top: .8rem; }
+#public-label-result { margin: .55rem 0 1.1rem; }
+#public-label-result .section-link { display: inline-block; margin-top: .5rem; }
 
 .picker-auth {
   border-bottom: 1px solid #433850;

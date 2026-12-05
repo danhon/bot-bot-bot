@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src https://cdn.bsky.app; connect-src 'self' https://public.api.bsky.app; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src https://cdn.bsky.app; connect-src 'self' https://public.api.bsky.app https://api.bsky.app; base-uri 'none'; form-action 'none'">
   <title>Choose Starfleet labels</title>
   <link rel="canonical" href="https://bots.experiments.verylittlegravitas.com/starfleetjobs/labels/">
   <link rel="stylesheet" href="../styles.css">
@@ -12,6 +12,7 @@
   <script src="../appview.js" defer></script>
   <script src="picker.js" defer></script>
   <script src="signin.js" defer></script>
+  <script src="lookup.js" defer></script>
 </head>
 <body>
   <main>
@@ -19,10 +20,14 @@
       <div class="intro-copy">
         <h1>Starfleet labels</h1>
         <p><a class="section-link" href="../">Back to Starfleet Jobs</a></p>
+        <div class="actions">
+          <a class="compose-link" href="https://bsky.app/profile/labeler.verylittlegravitas.com" target="_blank" rel="noopener noreferrer">Subscribe in Bluesky</a>
+          <a class="compose-link secondary" href="#see-labels">Look up labels</a>
+        </div>
       </div>
     </header>
     <section class="panel label-picker" aria-label="Choose a Starfleet label">
-      <p class="help">You can have one Job and one Posting. Labels are public. <a class="section-link" href="#see-labels">See labels in Bluesky</a>.</p>
+      <p class="help">You can have one Job and one Posting. Labels are public.</p>
       <div class="picker-auth">
         <form id="picker-signin" class="picker-signin" aria-describedby="picker-auth-help">
           <label for="picker-handle">Bluesky account</label>
@@ -38,6 +43,7 @@
         <p class="help"><a class="section-link" href="https://bsky.app/intent/compose?text=%40joinstarfleet.bsky.social%20random%20job" target="_blank" rel="noopener noreferrer">Ask @joinstarfleet.bsky.social for a random Job</a>.</p>
         <div id="picker-account" class="actions" hidden>
           <p>Signed in as <strong id="picker-account-handle"></strong></p>
+          <a class="compose-link secondary" id="picker-open-profile" target="_blank" rel="noopener noreferrer">Open your profile in Bluesky</a>
           <button class="compose-link secondary" type="button" id="picker-signout">Sign out</button>
         </div>
         <p id="picker-status" class="help" role="status"></p>
@@ -86,9 +92,26 @@
       </aside>
     </section>
     <section class="panel label-guide" id="see-labels" aria-labelledby="see-labels-title">
-      <h2 id="see-labels-title">See Starfleet labels in Bluesky</h2>
+      <h2 id="see-labels-title">Look up Starfleet labels</h2>
+      <p>View public Job and Posting labels without signing in.</p>
+      <form id="public-label-lookup" class="picker-signin">
+        <label for="public-label-handle">Find a Bluesky account</label>
+        <div class="field picker-account-field">
+          <input id="public-label-handle" type="text" maxlength="254" placeholder="Search by name or handle" autocomplete="off" autocapitalize="none" spellcheck="false" required
+            role="combobox" aria-autocomplete="list" aria-controls="public-label-matches" aria-expanded="false">
+          <ul id="public-label-matches" class="account-matches" role="listbox" aria-label="Public account matches" hidden></ul>
+        </div>
+        <button type="submit">View labels</button>
+      </form>
+      <p id="public-label-search-status" role="status"></p>
+      <p id="public-label-status" role="status"></p>
+      <div id="public-label-result" hidden>
+        <ul class="profile-labels" aria-label="Public Starfleet labels"></ul>
+        <a class="section-link" target="_blank" rel="noopener noreferrer">Open profile in Bluesky</a>
+      </div>
+      <h3>See labels in Bluesky</h3>
       <ol>
-        <li>In Bluesky, open the <a class="section-link" href="https://bsky.app/profile/labeler.verylittlegravitas.com">Starfleet Jobs Labeler</a> and tap <strong>Subscribe to Labeler</strong>.</li>
+        <li>Open the <a class="section-link" href="https://bsky.app/profile/labeler.verylittlegravitas.com" target="_blank" rel="noopener noreferrer">Starfleet Jobs Labeler</a> and tap <strong>Subscribe to Labeler</strong>.</li>
         <li>On the labeler’s <strong>Labels</strong> tab, use <strong>Show badge</strong> for the Job and Posting labels you want to see.</li>
         <li>To see <strong>your own labels</strong>, open your profile and tap the account-label count beneath your bio. The <strong>Labels on your account</strong> panel lists your assignments.</li>
         <li>To see <strong>other people’s labels</strong>, open their profile and look for badges beneath their bio.</li>

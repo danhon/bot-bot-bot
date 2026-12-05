@@ -14,6 +14,13 @@ function addLabelOptions(select, groups) {
   return labels;
 }
 
+function makeLabelPill(slot, name) {
+  const pill = document.createElement("li");
+  pill.textContent = name;
+  pill.className = "profile-label " + slot;
+  return pill;
+}
+
 function showAccountAvatar(container, profile) {
   container.replaceChildren();
   const url = publicAvatar(profile);

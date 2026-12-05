@@ -24,10 +24,7 @@
   function labelPills(list, values) {
     list.replaceChildren(...values.flatMap(([slot, value]) => {
       if (!value) return [];
-      const pill = document.createElement("li");
-      pill.textContent = slot.labels.get(value) ?? `${slot.title} from an older catalog`;
-      pill.className = "profile-label " + slot.name;
-      return [pill];
+      return [makeLabelPill(slot.name, slot.labels.get(value) ?? `${slot.title} from an older catalog`)];
     }));
   }
 
@@ -95,6 +92,9 @@
     byId("picker-auth-help").hidden = signedIn;
     byId("picker-account").hidden = !signedIn;
     byId("picker-account-handle").textContent = signedIn ? "@" + data.handle : "";
+    const profileLink = byId("picker-open-profile");
+    if (signedIn && isDid(data.did)) profileLink.href = "https://bsky.app/profile/" + data.did;
+    else profileLink.removeAttribute("href");
     const savedDraft = draft?.handle === data.handle ? draft.selections : null;
     for (const slot of slots) {
       const unsaved = sameAccount && slot.select.value !== slot.active ? slot.select.value : "";

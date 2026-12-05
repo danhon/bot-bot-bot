@@ -22,14 +22,16 @@ class AppViewError extends Error {
   }
 }
 
-async function readAppView(endpoint, params, signal) {
-  const url = new URL("/xrpc/" + endpoint, APPVIEW);
+async function readAppView(endpoint, params, signal, labeler) {
+  // The cached public endpoint does not consistently honor the labeler header.
+  const url = new URL("/xrpc/" + endpoint, labeler ? "https://api.bsky.app" : APPVIEW);
   url.search = new URLSearchParams(params);
   const response = await fetch(url, {
     credentials: "omit",
     cache: "no-store",
     referrerPolicy: "no-referrer",
     redirect: "error",
+    headers: labeler ? { "atproto-accept-labelers": labeler } : undefined,
     signal
   });
   if (!response.ok) throw new AppViewError(endpoint, response);

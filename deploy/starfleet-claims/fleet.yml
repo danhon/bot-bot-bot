@@ -1,0 +1,9 @@
+service: starfleet-claims
+kind: bot
+issue: 5
+compose: none
+units: systemd
+audience: readers
+homepage: none
+homepage_why: The public picker and labeler are the user-facing surfaces.
+uses: [fleet-check, fleet_alert, atproto-post]

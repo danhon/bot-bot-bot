@@ -91,14 +91,16 @@ def utc_time(value) -> datetime:
     return timestamp.astimezone(UTC)
 
 
-def jetstream_url(origin: str, allowed: set[str], cursor: int | None) -> str:
+def jetstream_url(origin: str, allowed: set[str], cursor: int | None, *, public_claims: bool = False) -> str:
     endpoint = urlsplit(origin)
     if (endpoint.scheme != "wss" or not endpoint.hostname or endpoint.username or endpoint.password
             or endpoint.path not in ("", "/") or endpoint.query or endpoint.fragment):
         raise ValueError("Jetstream must be a wss origin")
-    if not allowed or len(allowed) > 10_000 or not all(map(valid_did, allowed)):
+    if (not public_claims and not allowed) or len(allowed) > 10_000 or not all(map(valid_did, allowed)):
         raise ValueError("Configure valid DIDs for the consenting pilot accounts")
-    query = [("collections", POST), ("kinds", "commit"), *[("dids", did) for did in sorted(allowed)]]
+    query = [("collections", POST), ("kinds", "commit")]
+    if not public_claims:
+        query.extend(("dids", did) for did in sorted(allowed))
     if cursor is not None:
         query.append(("cursor", str(cursor)))
     return f"{origin.rstrip('/')}/xrpc/network.bsky.jetstream.subscribeEvents?{urlencode(query)}"
@@ -145,6 +147,28 @@ def strip_hashtags(text: str) -> str:
 def suggestion(config: Path) -> str:
     text, = render(config, "starfleet-jobs", fits_post)
     return strip_hashtags(text)
+
+
+def command_words(body):
+    return body.casefold().removesuffix(".").split()
+
+
+def is_known_claim(body, jobs, postings):
+    match command_words(body):
+        case ["remove"]:
+            return True
+        case ["claim" | "switch", code]:
+            return code in jobs
+        case ["posting", code]:
+            return bool(postings) and (code == "remove" or code in postings)
+        case _:
+            return False
+
+
+def accepts(author, body, allowed, public_policy):
+    return body is not None and (
+        author in allowed or (public_policy is not None and is_known_claim(body, *public_policy))
+    )
 
 
 SCHEMA = """
@@ -200,40 +224,52 @@ class Inbox:
         return self.db.execute("SELECT cursor FROM stream WHERE id = 1").fetchone()[0]
 
     def ingest(self, frame, allowed: set[str]):
-        payload = member(frame, "payload")
-        seq = member(payload, "seq")
-        if member(frame, "$type") != "message" or member(payload, "$type") != JS_COMMIT:
-            raise ValueError("Expected a Jetstream v2 commit message")
-        if type(seq) is not int or not 0 <= seq < 2**63:
-            raise ValueError("Invalid Jetstream v2 sequence")
+        self.ingest_many((frame,), allowed)
+
+    def ingest_many(self, frames, allowed: set[str], *, public_policy=None):
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
-            cursor = self.cursor
-            if cursor is not None and seq <= cursor:
+            saved = cursor = self.cursor
+            for frame in frames:
+                payload = member(frame, "payload")
+                seq = member(payload, "seq")
+                if member(frame, "$type") != "message" or member(payload, "$type") != JS_COMMIT:
+                    raise ValueError("Expected a Jetstream v2 commit message")
+                if type(seq) is not int or not 0 <= seq < 2**63:
+                    raise ValueError("Invalid Jetstream v2 sequence")
+                if cursor is not None and seq <= cursor:
+                    continue
+                self.ingest_commit(payload, seq, allowed, public_policy)
+                cursor = seq
+            if cursor != saved:
+                self.db.execute("UPDATE stream SET cursor = ? WHERE id = 1", (cursor,))
+
+    def ingest_commit(self, payload, seq, allowed, public_policy):
+        author = payload.get("did")
+        operation = payload.get("operation")
+        key = payload.get("rkey")
+        if (payload.get("collection") != POST or author == self.bot_did or not valid_did(author)
+                or not isinstance(key, str) or (public_policy is None and author not in allowed)):
+            return
+
+        uri = f"at://{author}/{POST}/{key}"
+        if operation == "create":
+            body = mention_body(payload.get("record"), self.bot_did)
+            if not accepts(author, body, allowed, public_policy):
+                return
+            reference = strong_ref({"uri": uri, "cid": payload.get("cid")})
+            if reference is None:
                 return
             event_time = utc_time(payload.get("time"))
-            author = payload.get("did")
-            operation = payload.get("operation")
-            key = payload.get("rkey")
-            is_author_post = (payload.get("collection") == POST and valid_did(author) and author != self.bot_did
-                              and isinstance(key, str))
-            if (is_author_post and operation == "create" and author in allowed
-                    and mention_body(payload.get("record"), self.bot_did) is not None):
-                candidate = {"uri": f"at://{author}/{POST}/{key}", "cid": payload.get("cid")}
-                reference = strong_ref(candidate)
-                if reference is None:
-                    raise ValueError("Invalid record reference for a pilot mention")
-                self.db.execute(
-                    "INSERT INTO inbox (uri, cid, author, seq, event_time) VALUES (?, ?, ?, ?, ?) "
-                    "ON CONFLICT (uri) DO NOTHING",
-                    (reference.uri, reference.cid, author, seq, event_time.isoformat()),
-                )
-            if is_author_post and operation in ("update", "delete"):
-                self.db.execute(
-                    "UPDATE inbox SET state = 'skipped' WHERE uri = ? AND state = 'queued'",
-                    (f"at://{author}/{POST}/{key}",),
-                )
-            self.db.execute("UPDATE stream SET cursor = ? WHERE id = 1", (seq,))
+            self.db.execute(
+                "INSERT INTO inbox (uri, cid, author, seq, event_time) VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT (uri) DO NOTHING",
+                (reference.uri, reference.cid, author, seq, event_time.isoformat()),
+            )
+        elif operation in ("update", "delete"):
+            self.db.execute(
+                "UPDATE inbox SET state = 'skipped' WHERE uri = ? AND state = 'queued'", (uri,),
+            )
 
     def next(self):
         return self.db.execute(
@@ -253,11 +289,12 @@ class Inbox:
 
 class Pilot:
     def __init__(self, inbox, allowed, jobs, *, read, assign, send, vacancy, postings=None,
-                 now=lambda: datetime.now(UTC)):
+                 public_claims=False, now=lambda: datetime.now(UTC)):
         self.inbox = inbox
         self.allowed = allowed
         self.jobs = jobs
         self.postings = {} if postings is None else postings
+        self.public_policy = (jobs, self.postings) if public_claims else None
         self.read = read
         self.assign = assign
         self.send = send
@@ -280,7 +317,8 @@ class Pilot:
     def process(self, item):
         age = self.now() - utc_time(item["event_time"])
         author = item["author"]
-        if author not in self.allowed or not -timedelta(seconds=30) <= age <= MAX_AGE:
+        if ((self.public_policy is None and author not in self.allowed)
+                or not -timedelta(seconds=30) <= age <= MAX_AGE):
             return self.inbox.record(item, "skipped")
 
         thread = member(self.read(item["uri"], depth=0), "thread")
@@ -301,7 +339,7 @@ class Pilot:
         root = expected if isinstance(record, dict) and "reply" not in record else strong_ref(
             member(member(record, "reply"), "root")
         )
-        if body is None or root is None:
+        if root is None or not accepts(author, body, self.allowed, self.public_policy):
             return self.inbox.record(item, "skipped")
         current = self.inbox.next()
         if current is None or current["uri"] != item["uri"] or current["state"] != "queued":
@@ -331,7 +369,7 @@ class Pilot:
         return "reconcile"
 
     def response(self, author: str, body: str) -> str:
-        words = body.casefold().split()
+        words = command_words(body)
         if words and words[0] == "posting":
             if not self.postings:
                 return "Posting claims are currently closed."

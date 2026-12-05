@@ -206,8 +206,9 @@ def vacancy_options(rules, family):
     if family in organizations:
         for source in rules["posting_wanted_location"]:
             if requirements[family] in source:
-                job_end = f".#nl#Mandatory requirements: {requirements[family]}"
-                yield required_replace(source, job_end, f" in {organizations[family]}{job_end}"), None
+                job_end = f"#nl#Mandatory requirements: {requirements[family]}"
+                # Shared URLs identify the browser template by its full text.
+                yield required_replace(source, job_end, f" in {organizations[family]}.{job_end}"), None
 
         # When the incident affects several vacancies, call out this opening
         # and its requirements alongside the original incident and contact.

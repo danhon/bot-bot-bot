@@ -543,11 +543,11 @@
     ],
 
         "posting_wanted_location":[
-            "INCOMING PRIORITY TRANSMISSION.#nl##wanted_type#, #this_location#: #engineering_product# #engineering_role#.#nl#Mandatory requirements: #engineering_recruitment_required#.#nl##wanted_to_apply#",
+            "INCOMING PRIORITY TRANSMISSION.#nl##wanted_type#, #this_location#: #engineering_product# #engineering_role##nl#Mandatory requirements: #engineering_recruitment_required#.#nl##wanted_to_apply#",
 
-            "INCOMING PRIORITY TRANSMISSION.#nl##wanted_type#, #this_location#: #arts_jobs#.#nl#Mandatory requirements: #arts_recruitment_required#.#nl##wanted_to_apply#",
+            "INCOMING PRIORITY TRANSMISSION.#nl##wanted_type#, #this_location#: #arts_jobs##nl#Mandatory requirements: #arts_recruitment_required#.#nl##wanted_to_apply#",
 
-            "INCOMING PRIORITY TRANSMISSION.#nl##wanted_type#, #this_location#: Counselor (#rank#).#nl#Mandatory requirements: #counselor_recruitment_required#.#nl##wanted_to_apply_arts#"
+            "INCOMING PRIORITY TRANSMISSION.#nl##wanted_type#, #this_location#: Counselor (#rank#)#nl#Mandatory requirements: #counselor_recruitment_required#.#nl##wanted_to_apply_arts#"
 
         ],
 

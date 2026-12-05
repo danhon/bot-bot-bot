@@ -1,7 +1,12 @@
 "use strict";
 
-function addOptions(parent, entries) {
-  for (const [code, name] of entries) parent.append(new Option(name, code));
+function addOptionGroups(select, groups) {
+  for (const [category, entries] of groups) {
+    const group = document.createElement("optgroup");
+    group.label = category;
+    for (const [code, name] of entries) group.append(new Option(name, code));
+    select.append(group);
+  }
 }
 
 function connectClaim(select, link, command) {
@@ -29,14 +34,9 @@ function connectClaim(select, link, command) {
 }
 
 const jobs = document.getElementById("job-label");
-addOptions(jobs, STARFLEET_LABEL_CHOICES.jobs);
+addOptionGroups(jobs, STARFLEET_LABEL_CHOICES.jobs);
 connectClaim(jobs, document.getElementById("job-claim"), "claim");
 
 const postings = document.getElementById("posting-label");
-for (const [category, entries] of STARFLEET_LABEL_CHOICES.postings) {
-  const group = document.createElement("optgroup");
-  group.label = category;
-  addOptions(group, entries);
-  postings.append(group);
-}
+addOptionGroups(postings, STARFLEET_LABEL_CHOICES.postings);
 connectClaim(postings, document.getElementById("posting-claim"), "posting");

@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src https://cdn.bsky.app; connect-src 'self' https://public.api.bsky.app; base-uri 'none'; form-action 'none'">
   <title>Choose Starfleet labels</title>
   <link rel="canonical" href="https://bots.experiments.verylittlegravitas.com/starfleetjobs/labels/">
   <link rel="stylesheet" href="../styles.css">
   <script src="catalog.js" defer></script>
+  <script src="../appview.js" defer></script>
   <script src="picker.js" defer></script>
   <script src="signin.js" defer></script>
 </head>
@@ -22,54 +23,67 @@
     </header>
     <section class="panel label-picker" aria-label="Choose a Starfleet label">
       <p class="help">You can have one Job and one Posting. Labels are public.</p>
-      <div id="picker-auth" class="picker-auth" hidden>
+      <div class="picker-auth">
         <form id="picker-signin" class="picker-signin" aria-describedby="picker-auth-help">
-          <label for="picker-handle">Bluesky handle</label>
-          <input id="picker-handle" type="text" maxlength="254" placeholder="you.bsky.social" autocapitalize="none" spellcheck="false" required>
+          <label for="picker-handle">Bluesky account</label>
+          <div class="field picker-account-field">
+            <input id="picker-handle" type="text" maxlength="254" placeholder="Search by name or handle" autocomplete="off" autocapitalize="none" spellcheck="false" required
+              role="combobox" aria-autocomplete="list" aria-controls="picker-matches" aria-expanded="false">
+            <ul id="picker-matches" class="account-matches" role="listbox" aria-label="Bluesky account matches" hidden></ul>
+          </div>
           <button class="compose-link" type="submit">Sign in with Bluesky</button>
         </form>
-        <p id="picker-auth-help" class="help">Sign in to save labels directly from this page.</p>
+        <p id="picker-search-status" class="help" role="status"></p>
+        <p id="picker-auth-help" class="help">Sign in to save or clear labels on your account.</p>
+        <p class="help"><a class="section-link" href="https://bsky.app/intent/compose?text=%40joinstarfleet.bsky.social%20random%20job" target="_blank" rel="noopener noreferrer">Ask @joinstarfleet.bsky.social for a random Job</a>.</p>
         <div id="picker-account" class="actions" hidden>
           <p>Signed in as <strong id="picker-account-handle"></strong></p>
           <button class="compose-link secondary" type="button" id="picker-signout">Sign out</button>
         </div>
         <p id="picker-status" class="help" role="status"></p>
       </div>
-      <p class="help" id="claim-help">You can also send a prefilled Bluesky post to set or clear a label on your own account.</p>
       <div class="label-slots">
         <div class="label-slot">
           <label for="job-label">Job</label>
-          <select id="job-label">
+          <select id="job-label" disabled>
             <option value="">Choose a Job</option>
           </select>
-          <output for="job-label" class="selection-name" hidden></output>
-          <p class="help" id="job-current" hidden></p>
           <div class="actions" id="job-direct" hidden>
             <button type="button" class="compose-link" id="job-save" disabled>Save Job</button>
             <button type="button" class="compose-link secondary" id="job-remove" disabled>Clear Job</button>
           </div>
-          <div class="actions" id="job-mention">
-            <a class="compose-link" id="job-claim" role="link" target="_blank" rel="noopener noreferrer" aria-disabled="true" aria-describedby="claim-help">Claim Job on Bluesky</a>
-            <a class="compose-link secondary" id="job-clear" href="https://bsky.app/intent/compose?text=%40joinstarfleet.bsky.social%20remove" target="_blank" rel="noopener noreferrer" aria-describedby="claim-help">Clear Job on Bluesky</a>
-          </div>
         </div>
         <div class="label-slot">
           <label for="posting-label">Posting</label>
-          <select id="posting-label">
+          <select id="posting-label" disabled>
             <option value="">Choose a duty station</option>
           </select>
-          <output for="posting-label" class="selection-name" hidden></output>
-          <p class="help" id="posting-current" hidden></p>
           <div class="actions" id="posting-direct" hidden>
             <button type="button" class="compose-link" id="posting-save" disabled>Save Posting</button>
             <button type="button" class="compose-link secondary" id="posting-remove" disabled>Clear Posting</button>
           </div>
-          <div class="actions" id="posting-mention">
-            <a class="compose-link" id="posting-claim" role="link" target="_blank" rel="noopener noreferrer" aria-disabled="true" aria-describedby="claim-help">Claim Posting on Bluesky</a>
-            <a class="compose-link secondary" id="posting-clear" href="https://bsky.app/intent/compose?text=%40joinstarfleet.bsky.social%20posting%20remove" target="_blank" rel="noopener noreferrer" aria-describedby="claim-help">Clear Posting on Bluesky</a>
-          </div>
         </div>
       </div>
+      <aside id="picker-profile" class="label-profile" aria-label="Profile labels" hidden>
+        <div class="profile-identity">
+          <span id="picker-profile-avatar" class="account-avatar" aria-hidden="true"></span>
+          <div>
+            <strong id="picker-profile-name">Your Bluesky profile</strong>
+            <span id="picker-profile-handle" class="handle" hidden></span>
+          </div>
+        </div>
+        <div class="profile-label-views" aria-live="polite">
+          <section id="picker-preview" aria-labelledby="picker-preview-title" hidden>
+            <h2 id="picker-preview-title">Preview</h2>
+            <ul id="picker-draft-labels" class="profile-labels" aria-label="Preview labels"></ul>
+          </section>
+          <section id="picker-saved" aria-labelledby="picker-saved-title" hidden>
+            <h2 id="picker-saved-title">Saved labels</h2>
+            <ul id="picker-saved-labels" class="profile-labels" aria-label="Saved labels"></ul>
+            <p class="handle" id="picker-saved-empty">No Starfleet labels yet.</p>
+          </section>
+        </div>
+      </aside>
     </section>
     <footer><a href="https://bsky.app/profile/labeler.verylittlegravitas.com">Subscribe to the Starfleet Jobs Labeler</a></footer>
   </main>

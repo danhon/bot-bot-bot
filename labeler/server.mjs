@@ -31,9 +31,10 @@ const labeler = await startAtcute({
 });
 let pendingWrite = Promise.resolve();
 
-async function assign(did, value, slot) {
+async function assign(did, value, slot, expected) {
   const previous = labeler.store.lastLabel(did, slot);
   const current = previous && !previous.neg ? previous.val : null;
+  if (expected !== undefined && current !== expected) return { error: "LabelChanged", value: current };
   if (value === current) return { changed: false, value };
   const lastTimestamp = previous ? Date.parse(previous.cts) : 0;
   const issuedAt = new Date(Math.max(Date.now(), lastTimestamp + 1)).toISOString();
@@ -44,7 +45,10 @@ async function assign(did, value, slot) {
   return { changed: true, value };
 }
 
-const slots = new Map([["/assignment", "job"], ["/assignment/posting", "posting"]]);
+const slots = new Map([
+  ["/assignment", "job"], ["/assignment/posting", "posting"],
+  ["/assignment/conditional", "job"], ["/assignment/posting/conditional", "posting"],
+]);
 const control = createServer({ requestTimeout: 5_000 }, async (request, response) => {
   response.setHeader("Content-Type", "application/json");
   const slot = slots.get(request.url);
@@ -69,16 +73,21 @@ const control = createServer({ requestTimeout: 5_000 }, async (request, response
     response.writeHead(400).end('{"error":"InvalidRequest"}');
     return;
   }
-  const { did, value } = assignment ?? {};
+  const { did, value, expected } = assignment ?? {};
+  const conditional = request.url.endsWith("/conditional");
   if (typeof did !== "string" || did.length > 256 || !didPattern.test(did) ||
+      conditional !== (expected !== undefined) ||
+      (expected !== undefined && expected !== null && typeof expected !== "string") ||
       (value !== null && (!values.has(value) || assignmentSlot(value) !== slot))) {
     response.writeHead(400).end('{"error":"InvalidAssignment"}');
     return;
   }
-  const result = pendingWrite.then(() => assign(did, value, slot));
+  const result = pendingWrite.then(() => assign(did, value, slot, expected));
   pendingWrite = result.catch(() => {});
   try {
-    response.end(JSON.stringify(await result));
+    const outcome = await result;
+    if (outcome.error === "LabelChanged") response.writeHead(409);
+    response.end(JSON.stringify(outcome));
   } catch (error) {
     console.error("Could not persist an assignment", error.name);
     response.writeHead(500).end('{"error":"InternalServerError"}');

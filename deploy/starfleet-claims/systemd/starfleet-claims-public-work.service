@@ -1,5 +1,5 @@
 [Unit]
-Description=Apply public Starfleet label claims and acknowledge them on Bluesky
+Description=Process random Starfleet Job requests and reply on Bluesky
 After=network-online.target
 OnFailure=fleet-alert@%n.service
 

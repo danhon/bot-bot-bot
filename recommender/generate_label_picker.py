@@ -48,11 +48,11 @@ def catalog(policy: Path):
         rank, separator, job = title.partition(" · ")
         role = job.split(" · ", 1)[0] if separator else title
         choice = f"{job} · {rank}" if separator else title
-        job_groups[job_group(role)].append((code, choice))
+        job_groups[job_group(role)].append((code, choice, title))
     posting_groups = {name: [] for name in ("Ships", "Starbases and stations", "Shipyards", "Other duty stations")}
     for code, title in sorted(postings.items(), key=lambda entry: entry[1].casefold()):
         station = title.removeprefix("Posting · ")
-        posting_groups[posting_group(station)].append((code, station))
+        posting_groups[posting_group(station)].append((code, station, title))
     return {
         "jobs": [(name, sorted(entries, key=lambda entry: entry[1].casefold()))
                  for name, entries in job_groups.items() if entries],

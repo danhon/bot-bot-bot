@@ -13,8 +13,8 @@ const nextJob = "sf-lt-conference-administrator-captain-picard-day";
 const initialPosting = "sf-posting-tranquility-base";
 const nextPosting = "sf-posting-starbase-two-three-four";
 
-function put(socketPath, path, value) {
-  const body = JSON.stringify({ did: subject, value });
+function put(socketPath, path, value, expected) {
+  const body = JSON.stringify({ did: subject, value, expected });
   return new Promise((resolve, reject) => {
     const req = request({
       socketPath, path, method: "PUT",
@@ -73,9 +73,18 @@ test("job and Posting assignments preserve each other, signed history and the cu
   assert.equal((await put(socket, "/assignment/posting", initialPosting)).status, 200);
   assert.equal((await put(socket, "/assignment", initialPosting)).status, 400);
   assert.equal((await put(socket, "/assignment/posting", initialJob)).status, 400);
+  assert.equal((await put(socket, "/assignment", null, initialJob)).status, 400);
+  assert.equal((await put(socket, "/assignment/conditional", null)).status, 400);
   assert.deepEqual(active((await labels()).labels), [initialJob, initialPosting].sort());
 
-  assert.equal((await put(socket, "/assignment", nextJob)).status, 200);
+  const [first, second] = await Promise.all([
+    put(socket, "/assignment/conditional", nextJob, initialJob),
+    put(socket, "/assignment/conditional", nextJob, initialJob),
+  ]);
+  assert.deepEqual([first.status, second.status].sort(), [200, 409]);
+  assert.deepEqual([first, second].find(result => result.status === 409), {
+    status: 409, error: "LabelChanged", value: nextJob,
+  });
   assert.equal((await put(socket, "/assignment/posting", nextPosting)).status, 200);
   const before = await labels();
   assert.deepEqual(active(before.labels), [nextJob, nextPosting].sort());
@@ -90,7 +99,7 @@ test("job and Posting assignments preserve each other, signed history and the cu
 
   assert.equal((await put(socket, "/assignment", null)).status, 200);
   assert.deepEqual(active((await labels()).labels), [nextPosting]);
-  assert.equal((await put(socket, "/assignment/posting", null)).status, 200);
+  assert.equal((await put(socket, "/assignment/posting/conditional", null, nextPosting)).status, 200);
   assert.deepEqual(active((await labels()).labels), []);
   assert.equal((await put(socket, "/assignment/posting", null)).changed, false);
   const replay = await labels(before.cursor);

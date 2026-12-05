@@ -1,4 +1,5 @@
 import { AUTH_PATH, PICKER_PATH } from "./client.mjs";
+import { LabelChanged } from "./labeler.mjs";
 import { FLOW_SECONDS, SESSION_SECONDS, digest, secret } from "./state.mjs";
 
 const FLOW = "__Host-starfleet-signin";
@@ -41,7 +42,6 @@ function redirect(response, status, cookies = []) {
 
 export function pickerHandler({ origin, oauth, state, labeler, approved }) {
   const callbacks = new Set();
-  const writes = new Set();
 
   return async (request, response) => {
     response.setHeader("Cache-Control", "no-store");
@@ -111,10 +111,11 @@ export function pickerHandler({ origin, oauth, state, labeler, approved }) {
       }
       if (method === "GET") {
         if (!account) return json(response, 200, { signedIn: false });
+        const identity = { signedIn: true, handle: account.handle, did: account.did };
         try {
-          return json(response, 200, { signedIn: true, handle: account.handle, labels: await labeler.read(account.did) });
+          return json(response, 200, { ...identity, labels: await labeler.read(account.did) });
         } catch {
-          return json(response, 503, { signedIn: true, handle: account.handle, error: "LabelerUnavailable" });
+          return json(response, 503, { ...identity, error: "LabelerUnavailable" });
         }
       }
     }
@@ -122,18 +123,16 @@ export function pickerHandler({ origin, oauth, state, labeler, approved }) {
     if (method === "PUT" && slot) {
       if (!account) return json(response, 401, { error: "SignIn" });
       const body = await jsonBody(request);
-      if (!body || Object.keys(body).length !== 1 || !Object.hasOwn(body, "value") ||
+      if (!body || Object.keys(body).length !== 3 || typeof body.did !== "string" ||
+          (body.expected !== null && typeof body.expected !== "string") ||
           (body.value !== null && !approved[slot].has(body.value))) return json(response, 400, { error: "Label" });
-      const key = `${account.did}:${slot}`;
-      if (writes.has(key)) return json(response, 409, { error: "SaveInProgress" });
-      writes.add(key);
+      if (body.did !== account.did) return json(response, 409, { error: "AccountChanged" });
       try {
-        const value = await labeler.write(account.did, slot, body.value);
+        const value = await labeler.write(account.did, slot, body.value, body.expected);
         return json(response, 200, { value });
-      } catch {
+      } catch (error) {
+        if (error instanceof LabelChanged) return json(response, 409, { error: "LabelChanged", value: error.value });
         return json(response, 503, { error: "LabelerUnavailable" });
-      } finally {
-        writes.delete(key);
       }
     }
     return json(response, 404, { error: "NotFound" });

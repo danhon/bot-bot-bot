@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 import json
 import os
 from pathlib import Path
+from random import choice
 import re
 import sqlite3
 import stat
@@ -27,10 +28,24 @@ POSTING = r"sf-posting-[a-z-]{1,89}"
 MAX_AGE = timedelta(minutes=15)
 INDEX_GRACE = timedelta(seconds=30)
 USAGE = "Mention me with claim <job-code>, switch <job-code>, or remove. Choose a code from the Starfleet Jobs catalog."
+PICKER = "https://bots.experiments.verylittlegravitas.com/starfleetjobs/labels/"
+LEGACY_COMMANDS = {"claim", "switch", "remove", "posting"}
 
 
 class AssignmentRejected(Exception):
     """The labeler explicitly rejected the assignment."""
+
+
+class AssignmentUnavailable(OSError):
+    """The request did not reach a signer that could commit it."""
+
+
+class AssignmentConflict(Exception):
+    """The signer's conditional write found a current label."""
+
+    def __init__(self, current: str):
+        super().__init__(current)
+        self.current = current
 
 
 def valid_did(value: object) -> bool:
@@ -153,22 +168,20 @@ def command_words(body):
     return body.casefold().removesuffix(".").split()
 
 
-def is_known_claim(body, jobs, postings):
-    match command_words(body):
-        case ["remove"]:
+def random_job_request(body: str) -> bool:
+    return body == "" or command_words(body) == ["random", "job"]
+
+
+def accepts(author, body, allowed, public_claims):
+    if body is None:
+        return False
+    if public_claims:
+        if random_job_request(body):
             return True
-        case ["claim" | "switch", code]:
-            return code in jobs
-        case ["posting", code]:
-            return bool(postings) and (code == "remove" or code in postings)
-        case _:
+        words = command_words(body)
+        if words and words[0] in LEGACY_COMMANDS:
             return False
-
-
-def accepts(author, body, allowed, public_policy):
-    return body is not None and (
-        author in allowed or (public_policy is not None and is_known_claim(body, *public_policy))
-    )
+    return author in allowed
 
 
 SCHEMA = """
@@ -226,7 +239,7 @@ class Inbox:
     def ingest(self, frame, allowed: set[str]):
         self.ingest_many((frame,), allowed)
 
-    def ingest_many(self, frames, allowed: set[str], *, public_policy=None):
+    def ingest_many(self, frames, allowed: set[str], *, public_claims=False):
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             saved = cursor = self.cursor
@@ -239,23 +252,23 @@ class Inbox:
                     raise ValueError("Invalid Jetstream v2 sequence")
                 if cursor is not None and seq <= cursor:
                     continue
-                self.ingest_commit(payload, seq, allowed, public_policy)
+                self.ingest_commit(payload, seq, allowed, public_claims)
                 cursor = seq
             if cursor != saved:
                 self.db.execute("UPDATE stream SET cursor = ? WHERE id = 1", (cursor,))
 
-    def ingest_commit(self, payload, seq, allowed, public_policy):
+    def ingest_commit(self, payload, seq, allowed, public_claims):
         author = payload.get("did")
         operation = payload.get("operation")
         key = payload.get("rkey")
         if (payload.get("collection") != POST or author == self.bot_did or not valid_did(author)
-                or not isinstance(key, str) or (public_policy is None and author not in allowed)):
+                or not isinstance(key, str) or (not public_claims and author not in allowed)):
             return
 
         uri = f"at://{author}/{POST}/{key}"
         if operation == "create":
             body = mention_body(payload.get("record"), self.bot_did)
-            if not accepts(author, body, allowed, public_policy):
+            if not accepts(author, body, allowed, public_claims):
                 return
             reference = strong_ref({"uri": uri, "cid": payload.get("cid")})
             if reference is None:
@@ -268,12 +281,12 @@ class Inbox:
             )
         elif operation in ("update", "delete"):
             self.db.execute(
-                "UPDATE inbox SET state = 'skipped' WHERE uri = ? AND state = 'queued'", (uri,),
+                "UPDATE inbox SET state = 'skipped' WHERE uri = ? AND state IN ('queued', 'assigning')", (uri,),
             )
 
     def next(self):
         return self.db.execute(
-            "SELECT * FROM inbox WHERE state IN ('queued', 'sending') ORDER BY seq LIMIT 1"
+            "SELECT * FROM inbox WHERE state IN ('queued', 'assigning', 'sending') ORDER BY seq LIMIT 1"
         ).fetchone()
 
     def record(self, item, state: str, *, text: str | None = None, reply: str | None = None,
@@ -294,7 +307,7 @@ class Pilot:
         self.allowed = allowed
         self.jobs = jobs
         self.postings = {} if postings is None else postings
-        self.public_policy = (jobs, self.postings) if public_claims else None
+        self.public_claims = public_claims
         self.read = read
         self.assign = assign
         self.send = send
@@ -308,6 +321,8 @@ class Pilot:
         try:
             if item["state"] == "sending":
                 return self.reconcile(item)
+            if item["state"] == "assigning":
+                return self.inbox.record(item, "unknown", before="assigning")
             return self.process(item)
         except RateLimitedError:
             return "retry"
@@ -317,7 +332,7 @@ class Pilot:
     def process(self, item):
         age = self.now() - utc_time(item["event_time"])
         author = item["author"]
-        if ((self.public_policy is None and author not in self.allowed)
+        if ((not self.public_claims and author not in self.allowed)
                 or not -timedelta(seconds=30) <= age <= MAX_AGE):
             return self.inbox.record(item, "skipped")
 
@@ -339,19 +354,35 @@ class Pilot:
         root = expected if isinstance(record, dict) and "reply" not in record else strong_ref(
             member(member(record, "reply"), "root")
         )
-        if root is None or not accepts(author, body, self.allowed, self.public_policy):
+        if root is None or not accepts(author, body, self.allowed, self.public_claims):
             return self.inbox.record(item, "skipped")
         current = self.inbox.next()
         if current is None or current["uri"] != item["uri"] or current["state"] != "queued":
             return "skipped"
+        state = "queued"
+        if self.public_claims and not current["reply_text"] and random_job_request(body):
+            # Once an assignment is attempted, replay cannot tell whether the user
+            # cleared the result after a lost signer response. Never award it again.
+            state = self.inbox.record(item, "assigning", before="queued")
+            if state != "assigning":
+                return state
         try:
-            reply = self.response(author, body)
+            # A rate-limited reply can be retried without repeating its assignment.
+            reply = current["reply_text"] or self.response(author, body)
         except AssignmentRejected:
-            return self.inbox.record(item, "failed")
+            return self.inbox.record(item, "failed", before=state)
+        except AssignmentUnavailable:
+            if state == "assigning":
+                self.inbox.record(item, "queued", before=state)
+            return "retry"
+        except OSError:
+            if state == "assigning":
+                return self.inbox.record(item, "unknown", before=state)
+            raise
         if not reply or not fits_post(reply):
-            return self.inbox.record(item, "failed")
+            return self.inbox.record(item, "failed", before=state)
 
-        if self.inbox.record(item, "sending", text=reply, before="queued") != "sending":
+        if self.inbox.record(item, "sending", text=reply, before=state) != "sending":
             return "skipped"
         try:
             reply_uri = self.send(expected, root, reply)
@@ -369,6 +400,21 @@ class Pilot:
         return "reconcile"
 
     def response(self, author: str, body: str) -> str:
+        if self.public_claims:
+            if random_job_request(body):
+                code = choice(tuple(self.jobs))
+                try:
+                    self.assign(author, code, expected=None)
+                except AssignmentConflict as error:
+                    name = self.jobs.get(error.current)
+                    assignment = f"At the time of your request, your Starfleet Job was {name}." if name else (
+                        "You already had a Starfleet Job at the time of your request."
+                    )
+                else:
+                    assignment = f"You were assigned the Starfleet Job {self.jobs[code]}."
+                return f"{assignment}\n\nManage your labels at {PICKER}"
+            return strip_hashtags(self.vacancy())
+
         words = command_words(body)
         if words and words[0] == "posting":
             if not self.postings:

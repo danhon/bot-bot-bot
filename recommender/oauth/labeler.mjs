@@ -1,5 +1,12 @@
 import { request } from "node:http";
 
+export class LabelChanged extends Error {
+  constructor(value) {
+    super("Label changed since the selection was made");
+    this.value = value;
+  }
+}
+
 export function labelerAccess({ origin, socketPath, fetcher = fetch }) {
   async function read(did) {
     const url = new URL("/xrpc/com.atproto.label.queryLabels", origin);
@@ -27,21 +34,26 @@ export function labelerAccess({ origin, socketPath, fetcher = fetch }) {
     throw new Error("Label history exceeded the read limit");
   }
 
-  function write(did, slot, value) {
-    const body = JSON.stringify({ did, value });
-    const path = slot === "job" ? "/assignment" : "/assignment/posting";
+  function write(did, slot, value, expected) {
+    const body = JSON.stringify({ did, value, expected });
+    const path = slot === "job" ? "/assignment/conditional" : "/assignment/posting/conditional";
     return new Promise((resolve, reject) => {
       const outgoing = request({ socketPath, path, method: "PUT", signal: AbortSignal.timeout(5000),
         headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) },
       }, async incoming => {
         try {
-          if (incoming.statusCode !== 200) throw new Error("Label write failed");
+          if (![200, 409].includes(incoming.statusCode)) throw new Error("Label write failed");
           let result = "";
           for await (const chunk of incoming) {
             result += chunk;
             if (result.length > 2048) throw new Error("Invalid label response");
           }
           const confirmation = JSON.parse(result);
+          if (incoming.statusCode === 409 && confirmation.error === "LabelChanged" &&
+              (confirmation.value === null || typeof confirmation.value === "string")) {
+            throw new LabelChanged(confirmation.value);
+          }
+          if (incoming.statusCode !== 200) throw new Error("Label write failed");
           if (confirmation.value !== value) throw new Error("Invalid label confirmation");
           resolve(confirmation.value);
         } catch (error) {

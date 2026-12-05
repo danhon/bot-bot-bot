@@ -12,6 +12,7 @@ import httpx
 
 from starfleet_claims import AppView, LabelerSocket
 from test_starfleet_claims import AUTHOR, BOT, HANDLE, event, post_uri, thread_for
+from utils.claims import AssignmentConflict
 
 
 class ClaimsTransportTests(unittest.TestCase):
@@ -53,8 +54,17 @@ class ClaimsTransportTests(unittest.TestCase):
             def do_PUT(self):
                 request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 received.append((self.path, request))
-                body = json.dumps({"changed": True, "value": request["value"]}).encode()
-                self.send_response(200)
+                if "expected" in request and request["value"] == "sf-ens-other-job":
+                    status = 409
+                    result = {"error": "LabelChanged", "value": "sf-ens-artifact-curator"}
+                elif request["value"] == "sf-ens-unavailable":
+                    status = 404
+                    result = {"error": "NotFound"}
+                else:
+                    status = 200
+                    result = {"changed": True, "value": request["value"]}
+                body = json.dumps(result).encode()
+                self.send_response(status)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
@@ -71,6 +81,11 @@ class ClaimsTransportTests(unittest.TestCase):
                         assign(AUTHOR, None)
                         assign(AUTHOR, "sf-posting-tranquility-base", slot="posting")
                         assign(AUTHOR, None, slot="posting")
+                        assign(AUTHOR, "sf-ens-artifact-curator", expected=None)
+                        with self.assertRaisesRegex(AssignmentConflict, "sf-ens-artifact-curator"):
+                            assign(AUTHOR, "sf-ens-other-job", expected=None)
+                        with self.assertRaises(OSError):
+                            assign(AUTHOR, "sf-ens-unavailable", expected=None)
                 finally:
                     server.shutdown()
                     worker.join(timeout=5)
@@ -79,6 +94,9 @@ class ClaimsTransportTests(unittest.TestCase):
             ("/assignment", {"did": AUTHOR, "value": None}),
             ("/assignment/posting", {"did": AUTHOR, "value": "sf-posting-tranquility-base"}),
             ("/assignment/posting", {"did": AUTHOR, "value": None}),
+            ("/assignment/conditional", {"did": AUTHOR, "value": "sf-ens-artifact-curator", "expected": None}),
+            ("/assignment/conditional", {"did": AUTHOR, "value": "sf-ens-other-job", "expected": None}),
+            ("/assignment/conditional", {"did": AUTHOR, "value": "sf-ens-unavailable", "expected": None}),
         ])
 
     def test_cli_dry_run_uses_only_a_local_fixture_and_deduplicates(self):

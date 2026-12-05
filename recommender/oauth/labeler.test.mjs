@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { labelerAccess } from "./labeler.mjs";
+import { LabelChanged, labelerAccess } from "./labeler.mjs";
 import { openState } from "./state.mjs";
 
 const did = "did:plc:" + "a".repeat(24);
@@ -37,6 +37,10 @@ test("the write adapter uses the existing owner-only socket protocol for set and
     for await (const chunk of request) body += chunk;
     const assignment = JSON.parse(body);
     observed.push([request.method, request.url, assignment]);
+    if (assignment.expected === job) {
+      response.writeHead(409).end(JSON.stringify({ error: "LabelChanged", value: null }));
+      return;
+    }
     response.end(JSON.stringify({ value: assignment.value }));
   });
   server.listen(socketPath);
@@ -46,11 +50,13 @@ test("the write adapter uses the existing owner-only socket protocol for set and
     await rm(root, { force: true, recursive: true });
   });
   const access = labelerAccess({ socketPath });
-  assert.equal(await access.write(did, "job", job), job);
-  assert.equal(await access.write(did, "posting", null), null);
+  assert.equal(await access.write(did, "job", job, null), job);
+  assert.equal(await access.write(did, "posting", null, posting), null);
+  await assert.rejects(access.write(did, "job", null, job), error => error instanceof LabelChanged && error.value === null);
   assert.deepEqual(observed, [
-    ["PUT", "/assignment", { did, value: job }],
-    ["PUT", "/assignment/posting", { did, value: null }],
+    ["PUT", "/assignment/conditional", { did, value: job, expected: null }],
+    ["PUT", "/assignment/posting/conditional", { did, value: null, expected: posting }],
+    ["PUT", "/assignment/conditional", { did, value: null, expected: job }],
   ]);
 });
 

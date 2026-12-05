@@ -1,5 +1,10 @@
 # Starfleet Jobs reply and claim pilot
 
+This runbook records the earlier allowlisted trial. The live service takes
+bare mentions for random Job assignments. Sign in with Bluesky on the
+[Starfleet label picker](https://bots.experiments.verylittlegravitas.com/starfleetjobs/labels/)
+to select a specific Job or Posting or clear either label.
+
 The pilot serves explicitly configured, consenting account DIDs. A tester mentions
 Starfleet Jobs with one of these requests.
 

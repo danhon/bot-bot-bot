@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Choose Starfleet labels</title>
+  <link rel="canonical" href="https://bots.experiments.verylittlegravitas.com/starfleetjobs/labels/">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="catalog.js" defer></script>
+  <script src="picker.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <div class="intro-copy">
+        <h1>Starfleet labels</h1>
+        <p><a class="section-link" href="../">Back to Starfleet Jobs</a></p>
+      </div>
+    </header>
+    <section class="panel label-picker" aria-label="Choose a Starfleet label">
+      <p class="pilot-scope" id="pilot-scope">During the pilot, only <a class="section-link" href="https://bsky.app/profile/dev.danhon.com">@dev.danhon.com</a> can claim labels.</p>
+      <p class="help">You can have one Job and one Posting. Each button opens a separate Bluesky draft for review.</p>
+      <div class="label-slots">
+        <div class="label-slot">
+          <label for="job-label">Job</label>
+          <select id="job-label">
+            <option value="">Choose a rank and job</option>
+          </select>
+          <output for="job-label" class="selection-name" hidden></output>
+          <a class="compose-link" id="job-claim" role="link" target="_blank" rel="noopener noreferrer" aria-disabled="true" aria-describedby="pilot-scope">Claim Job on Bluesky</a>
+        </div>
+        <div class="label-slot">
+          <label for="posting-label">Posting</label>
+          <select id="posting-label">
+            <option value="">Choose a duty station</option>
+          </select>
+          <output for="posting-label" class="selection-name" hidden></output>
+          <a class="compose-link" id="posting-claim" role="link" target="_blank" rel="noopener noreferrer" aria-disabled="true" aria-describedby="pilot-scope">Claim Posting on Bluesky</a>
+        </div>
+      </div>
+    </section>
+    <footer><a href="https://bsky.app/profile/labeler.verylittlegravitas.com">Starfleet Jobs Labeler</a></footer>
+  </main>
+</body>
+</html>

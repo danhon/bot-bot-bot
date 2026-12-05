@@ -119,6 +119,13 @@ h1, h2, h3 {
   font-size: clamp(1rem, 2vw, 1.2rem);
 }
 
+.section-link {
+  color: var(--lilac);
+  text-underline-offset: .15em;
+}
+
+.section-link:hover { color: var(--blue); }
+
 .panel {
   position: relative;
   margin: var(--gap) 0 0 calc(var(--rail) + var(--gap));
@@ -387,6 +394,66 @@ button.secondary:hover { background: #2a2037; }
   display: inline-flex;
   align-items: center;
   text-decoration: none;
+}
+
+.label-picker {
+  padding: var(--spacing);
+  background: var(--panel);
+  border-radius: 0 1.75rem 0 0;
+}
+
+.label-picker::before { background: var(--blue); }
+.label-picker .help { margin: .6rem 0 1.15rem; }
+
+.pilot-scope {
+  margin: 0;
+  padding: .65rem .8rem;
+  border-inline-start: .25rem solid var(--coral);
+  background: var(--field);
+  line-height: 1.5;
+}
+
+.label-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: .85rem;
+}
+
+.label-slot {
+  min-width: 0;
+  padding: .9rem;
+  border: 1px solid var(--border);
+  border-radius: .45rem;
+  background: var(--field);
+}
+
+.label-slot select {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-height: 2.9rem;
+  padding: .55rem .65rem;
+  border: 1px solid var(--border);
+  border-radius: .3rem;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+}
+
+.selection-name {
+  display: block;
+  margin: .6rem 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.label-slot .compose-link { margin-top: .8rem; }
+
+.label-slot .compose-link[aria-disabled="true"] {
+  background: var(--panel);
+  color: var(--muted);
+  border-color: var(--border);
+  cursor: default;
 }
 
 .share-actions { margin-top: .75rem; }

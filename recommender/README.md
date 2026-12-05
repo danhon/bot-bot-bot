@@ -22,6 +22,16 @@ The headings use a self-hosted Antonio Bold webfont from Google Fonts. Long
 notices and controls use the system font. The distribution includes the
 font’s [SIL Open Font License](public/antonio-OFL.txt).
 
+## Label picker
+
+The [label picker](https://bots.experiments.verylittlegravitas.com/starfleetjobs/labels/) lists the approved Jobs and Postings and opens Bluesky drafts. The claims worker currently processes requests only from `@dev.danhon.com`.
+
+When the approved policy changes, regenerate the picker catalog from the labeler policy with the bot's Python dependencies installed.
+
+```sh
+python3 generate_label_picker.py /path/to/label-policies.json > public/labels/catalog.js
+```
+
 ## Fleet deployment
 
 The public recommender lives at [Starfleet Jobs](https://bots.experiments.verylittlegravitas.com/starfleetjobs/).

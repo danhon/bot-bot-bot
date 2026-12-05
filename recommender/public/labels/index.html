@@ -22,7 +22,7 @@
       </div>
     </header>
     <section class="panel label-picker" aria-label="Choose a Starfleet label">
-      <p class="help">You can have one Job and one Posting. Labels are public.</p>
+      <p class="help">You can have one Job and one Posting. Labels are public. <a class="section-link" href="#see-labels">See labels in Bluesky</a>.</p>
       <div class="picker-auth">
         <form id="picker-signin" class="picker-signin" aria-describedby="picker-auth-help">
           <label for="picker-handle">Bluesky account</label>
@@ -85,7 +85,16 @@
         </div>
       </aside>
     </section>
-    <footer><a href="https://bsky.app/profile/labeler.verylittlegravitas.com">Subscribe to the Starfleet Jobs Labeler</a></footer>
+    <section class="panel label-guide" id="see-labels" aria-labelledby="see-labels-title">
+      <h2 id="see-labels-title">See Starfleet labels in Bluesky</h2>
+      <ol>
+        <li>In Bluesky, open the <a class="section-link" href="https://bsky.app/profile/labeler.verylittlegravitas.com">Starfleet Jobs Labeler</a> and tap <strong>Subscribe to Labeler</strong>.</li>
+        <li>On the labeler’s <strong>Labels</strong> tab, use <strong>Show badge</strong> for the Job and Posting labels you want to see.</li>
+        <li>To see <strong>your own labels</strong>, open your profile and tap the account-label count beneath your bio. The <strong>Labels on your account</strong> panel lists your assignments.</li>
+        <li>To see <strong>other people’s labels</strong>, open their profile and look for badges beneath their bio.</li>
+      </ol>
+      <p>Other people subscribe from their own Bluesky accounts to see your badges. You can check <strong>Saved labels</strong> in this picker as soon as you sign in.</p>
+    </section>
   </main>
 </body>
 </html>

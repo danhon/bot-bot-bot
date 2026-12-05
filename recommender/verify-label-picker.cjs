@@ -74,6 +74,10 @@ async function verify(browser, mobile, choices) {
 
   try {
     await page.goto(base.href);
+    const guide = page.getByRole("region", { name: "See Starfleet labels in Bluesky" });
+    assert.equal(await guide.getByRole("link", { name: "Starfleet Jobs Labeler" }).getAttribute("href"),
+      "https://bsky.app/profile/labeler.verylittlegravitas.com");
+    assert.match(await guide.textContent(), /Subscribe to Labeler[\s\S]+Show badge[\s\S]+Labels on your account[\s\S]+other people’s labels/);
     const compose = page.locator('a[href*="bsky.app/intent/compose"]');
     assert.equal(await compose.count(), 1);
     assert.equal(new URL(await compose.getAttribute("href")).searchParams.get("text"),

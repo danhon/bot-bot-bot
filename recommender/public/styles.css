@@ -408,6 +408,19 @@ button.secondary:hover, .compose-link.secondary:hover { background: #2a2037; }
 .label-picker .help { margin: .6rem 0 1.15rem; }
 .label-picker [hidden] { display: none; }
 
+.label-guide {
+  padding: var(--spacing);
+  border-radius: 0 0 1.75rem 0;
+  background: var(--panel);
+  line-height: 1.55;
+}
+
+.label-guide::before { border-radius: 0 0 0 2.25rem; background: var(--coral); }
+.label-guide h2 { margin: 0; color: var(--coral); }
+.label-guide ol { margin: .7rem 0; padding-inline-start: 1.4rem; }
+.label-guide li { margin-block: .4rem; }
+.label-guide p { margin: .7rem 0 0; color: var(--muted); }
+
 .picker-auth {
   border-bottom: 1px solid #433850;
   margin-bottom: 1.25rem;

@@ -3,3 +3,8 @@ kind: job
 compose: none
 audience: readers
 uses: [fleet_alert, atproto-post]
+pilots:
+  - match: [starfleet-grammar-workbench, tracery-workbench-portable-preview, starfleet-jobs-recommender, starfleet-personnel-preview]
+    issue: 10
+    until: 2026-12-31
+    why: Private Tailscale previews for grammar and label review during the editor split.

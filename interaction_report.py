@@ -33,7 +33,6 @@ REASONS = {
 }
 PACIFIC = ZoneInfo("America/Los_Angeles")
 HOUR = timedelta(hours=1)
-MAX_PAGES = 100
 ACTION_LABELS = {
     "like": "Liked", "repost": "Reposted", "reply": "Replied",
     "quote": "Quoted", "mention": "Mentioned", "follow": "Followed",
@@ -71,8 +70,9 @@ def collect(fetch_page, start: datetime, end: datetime) -> list[Interaction]:
     """Walk newest-first to a time boundary, as in Sonde's interaction sync."""
     cursor = None
     seen = set()
+    seen_cursors = set()
     events = []
-    for _ in range(MAX_PAGES):
+    while True:
         page = fetch_page(cursor)
         for note in page["notifications"]:
             when = datetime.fromisoformat(note["indexedAt"])
@@ -91,7 +91,9 @@ def collect(fetch_page, start: datetime, end: datetime) -> list[Interaction]:
         cursor = page.get("cursor")
         if not cursor:
             return events
-    raise ValueError("Bluesky returned too many notification pages for this report")
+        if cursor in seen_cursors:
+            raise ValueError("Bluesky repeated a notification cursor")
+        seen_cursors.add(cursor)
 
 
 def notification_error(response: httpx.Response) -> str | None:
@@ -180,6 +182,7 @@ def send_report(fleet_alert: Path, subject: str, body: str, html: str) -> None:
     subprocess.run(
         [sys.executable, "-I", "-c", DELIVER, str(fleet_alert)],
         input=json.dumps([subject, body, html]), text=True, timeout=70, check=True,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
 
 

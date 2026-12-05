@@ -93,6 +93,20 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(events[1].url, "https://bsky.app/profile/reader.bsky.social")
         self.assertEqual(pages.call_count, 2)
 
+    def test_pagination_continues_past_one_hundred_pages(self):
+        pages = Mock(side_effect=[
+            *({"notifications": [], "cursor": str(page)} for page in range(101)),
+            {"notifications": [note("2026-12-03T20:30:00Z", "like", "oldest")]},
+        ])
+        self.assertEqual(len(collect(pages, START, END)), 1)
+        self.assertEqual(pages.call_count, 102)
+
+    def test_pagination_rejects_a_repeated_cursor(self):
+        pages = Mock(return_value={"notifications": [], "cursor": "same"})
+        with self.assertRaisesRegex(ValueError, "repeated a notification cursor"):
+            collect(pages, START, END)
+        self.assertEqual(pages.call_count, 2)
+
     def test_report_retries_a_failed_hour_once_and_resumes_after_it(self):
         read = Mock(return_value={"Starfleet Jobs": [], "Star Trek: Grand Designs": []})
         send = Mock(side_effect=[OSError("mail failed"), None, None])

@@ -33,6 +33,20 @@ class ClaimsTransportTests(unittest.TestCase):
             read = AppView(client, "https://pds.example.com", lambda: "fixture-access")
             self.assertEqual(read(uri, depth=1), status)
 
+    def test_notification_poll_uses_read_only_auth_and_follows_the_cursor(self):
+        def handle(request):
+            self.assertEqual(request.method, "GET")
+            self.assertEqual(request.url.path, "/xrpc/app.bsky.notification.listNotifications")
+            self.assertEqual(request.url.params.get_list("reasons"), ["mention", "reply"])
+            self.assertEqual(request.url.params["cursor"], "next")
+            self.assertNotIn("seenAt", request.url.params)
+            self.assertEqual(request.headers["authorization"], "Bearer fixture-access")
+            return httpx.Response(200, json={"notifications": []})
+
+        with httpx.Client(transport=httpx.MockTransport(handle)) as client:
+            read = AppView(client, "https://pds.example.com", lambda: "fixture-access")
+            self.assertEqual(read.notifications("next"), {"notifications": []})
+
     def test_appview_not_found_is_distinct_from_an_unavailable_service(self):
         uri = post_uri(AUTHOR, "post-1")
         replies = iter([httpx.Response(400, json={"error": "NotFound"}), httpx.Response(503)])

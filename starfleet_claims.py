@@ -1,7 +1,8 @@
-"""Run the allowlisted Starfleet Jobs mentions pilot."""
+"""Receive Starfleet Jobs mentions and process opt-in label claims."""
 
 import argparse
 from contextlib import contextmanager
+from datetime import UTC, datetime
 import fcntl
 import json
 import os
@@ -28,18 +29,19 @@ from utils.tracery import GenerationError
 JETSTREAM = "wss://jetstream.us-west.bsky.network"
 APPVIEW = "did:web:api.bsky.app#bsky_appview"
 BOT_ID = "starfleet-jobs"
+NOTIFICATIONS = "bsky-notifications"
 
 
 class AppView:
     def __init__(self, http: httpx.Client, pds: str, access_token):
         self.http = http
-        self.endpoint = f"{pds.rstrip('/')}/xrpc/app.bsky.feed.getPostThread"
+        self.endpoint = f"{pds.rstrip('/')}/xrpc"
         self.access_token = access_token
 
     def __call__(self, uri: str, *, depth: int):
         try:
             response = self.http.get(
-                self.endpoint, params={"uri": uri, "depth": depth, "parentHeight": 0},
+                self.endpoint + "/app.bsky.feed.getPostThread", params={"uri": uri, "depth": depth, "parentHeight": 0},
                 headers={"Authorization": f"Bearer {self.access_token()}", "Atproto-Proxy": APPVIEW},
             )
             if response.status_code in (400, 404) and member(response.json(), "error") == "NotFound":
@@ -51,6 +53,21 @@ class AppView:
             return result
         except (httpx.HTTPError, ValueError) as error:
             raise OSError("AppView read failed") from error
+
+
+    def notifications(self, cursor):
+        params = {"limit": 100, "reasons": ["mention", "reply"]}
+        if cursor:
+            params["cursor"] = cursor
+        try:
+            response = self.http.get(
+                self.endpoint + "/app.bsky.notification.listNotifications", params=params,
+                headers={"Authorization": f"Bearer {self.access_token()}", "Atproto-Proxy": APPVIEW},
+            )
+            response.raise_for_status()
+            return response.json()
+        except (httpx.HTTPError, ValueError) as error:
+            raise OSError("Bluesky notifications read failed") from error
 
 
 class LabelerSocket:
@@ -178,6 +195,21 @@ def work(args, inbox, allowed):
             sleep(1)
 
 
+def poll(args, inbox, allowed):
+    account = get_account(BOT_ID, require_did=True)
+    if account.did != args.bot_did:
+        raise AccountError("The configured DID differs from the publisher account")
+    with connected_worker(args, inbox, allowed, account) as pilot:
+        inbox.poll(pilot.read.notifications, pilot.accepts_notification, datetime.now(UTC))
+        while (status := pilot.run_one()) is not None:
+            if status in ("failed", "unknown"):
+                print(f"Claim request outcome {status}. Consult the private inbox.", file=sys.stderr)
+            if status == "retry":
+                print("Claim processing will retry on the next poll", file=sys.stderr)
+                return 1
+    return 0
+
+
 def dry_run(args, allowed):
     fixture = json.loads(args.fixture.read_text(encoding="utf-8"))
     jobs, postings = read_assignment_policy(args.policy)
@@ -212,30 +244,39 @@ def dry_run(args, allowed):
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bot-did", required=True)
-    parser.add_argument("--allow-did", action="append", required=True, help="DID of a consenting pilot account")
+    scope = parser.add_mutually_exclusive_group(required=True)
+    scope.add_argument("--allow-did", action="append", help="DID of a consenting pilot account")
+    scope.add_argument("--public-claims", action="store_true", help="Accept explicit known claims from any author via poll")
     parser.add_argument("--jetstream", default=JETSTREAM, help="Jetstream v2 WebSocket origin")
     parser.add_argument("--inbox", type=Path, help="Private inbox database used by listen and work")
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("listen", help="Listen for allowed authors and queue mentions with a cursor")
-    worker = commands.add_parser("work", help="Process the queued mentions")
-    worker.add_argument("--socket", type=Path, required=True, help="Private assignment Unix socket")
-    worker.add_argument("--session-dir", type=Path, help="State directory shared with the scheduled publisher")
+    worker = commands.add_parser("work", help="Process the queued Jetstream mentions")
+    poller = commands.add_parser("poll", help="Read notifications and process opted-in requests once")
+    for command in (worker, poller):
+        command.add_argument("--socket", type=Path, required=True, help="Private assignment Unix socket")
+        command.add_argument("--session-dir", type=Path, help="State directory shared with the scheduled publisher")
     worker.add_argument("--follow", action="store_true", help="Keep waiting for queued requests")
     preview = commands.add_parser("dry-run", help="Run local fixtures without networking or credentials")
     preview.add_argument("fixture", type=Path)
-    for command in (worker, preview):
+    for command in (worker, poller, preview):
         command.add_argument("--policy", type=Path, required=True)
         command.add_argument("--config", type=Path, default=CONFIG)
     args = parser.parse_args(argv)
-    allowed = set(args.allow_did)
+    allowed = set(args.allow_did or [])
+    if args.public_claims and args.action != "poll":
+        parser.error("--public-claims is only available with poll")
     if not valid_did(args.bot_did) or args.bot_did in allowed or not all(map(valid_did, allowed)):
         parser.error("Provide distinct verified DIDs for the bot and consenting pilot accounts")
     if args.action != "dry-run" and args.inbox is None:
-        parser.error("--inbox is required for listen and work")
+        parser.error("--inbox is required for listen, work and poll")
 
     try:
         if args.action == "dry-run":
             return dry_run(args, allowed)
+        if args.action == "poll":
+            with Inbox(args.inbox, args.bot_did, NOTIFICATIONS) as inbox, single_process(args.inbox, "poll"):
+                return poll(args, inbox, None if args.public_claims else allowed)
         jetstream_url(args.jetstream, allowed, None)
         with Inbox(args.inbox, args.bot_did, args.jetstream.rstrip("/")) as inbox:
             with single_process(args.inbox, args.action):
@@ -245,7 +286,7 @@ def main(argv: list[str] | None = None) -> int:
                     return work(args, inbox, allowed)
     except KeyboardInterrupt:
         return 0
-    except (AccountError, GenerationError, ValueError) as error:
+    except (AccountError, BlueskyError, GenerationError, ValueError) as error:
         print(f"Starfleet pilot {args.action} failed ({type(error).__name__})", file=sys.stderr)
         return 1
     except (OSError, sqlite3.Error, KeyError, TypeError) as error:

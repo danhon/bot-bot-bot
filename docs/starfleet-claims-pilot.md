@@ -53,7 +53,31 @@ use a separate notification watermark, filter to consenting authors and
 explicit mention facets, and enqueue the post AT-URI and CID into the same
 inbox. Keep the existing AppView recheck, assignment path and replay
 deduplication by post URI. Stop the Jetstream listener before switching
-transports. The polling adapter is a planned fallback.
+transports.
+
+### Notification polling for self-service
+
+The `poll` command reads Bluesky notifications once, then processes the queued
+requests. Use a dedicated private inbox so its notification watermark and the
+Jetstream cursor can be managed independently. The first successful start
+sets the activation time. On later runs, requests newer than that time enter the
+queue before the watermark advances. The worker rechecks the live post's CID,
+author and mention before changing either slot.
+
+Start testing with `--allow-did` for a consenting account. `--public-claims`
+accepts the Job and Posting commands listed above for any author. It replies only
+to explicit commands with approved codes or to removal commands. Enable that
+mode after a live allowlisted check of claim, switch, removal and restart recovery.
+
+```sh
+uv run --locked python starfleet_claims.py \
+  --bot-did "$BOT_DID" --allow-did "$TEST_DID" --inbox "$CLAIMS_INBOX" \
+  poll --socket "$LABELER_SOCKET" --policy "$LABELER_POLICY" --session-dir "$BOT_STATE"
+```
+
+Use the same command on each polling interval. The worker can resume requests
+from its inbox after a restart. Keep the signed labeler data and its private
+write socket on the same deployment used for Jetstream testing.
 
 ### Live results
 

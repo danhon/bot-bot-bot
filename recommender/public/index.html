@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src https://public.api.bsky.app; base-uri 'none'; form-action 'none'">
+  <title>Starfleet Jobs</title>
+  <meta name="description" content="Find five fictional Starfleet jobs based on your public Bluesky posts. Get a rank, specialty, and duty station. No login required.">
+  <link rel="canonical" href="https://bots.experiments.verylittlegravitas.com/starfleetjobs/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Starfleet Jobs">
+  <meta property="og:description" content="Find five fictional Starfleet jobs based on your public Bluesky posts. Get a rank, specialty, and duty station. No login required.">
+  <meta property="og:url" content="https://bots.experiments.verylittlegravitas.com/starfleetjobs/">
+  <meta property="og:image" content="https://bots.experiments.verylittlegravitas.com/starfleetjobs/starfleet-jobs-share.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="LCARS console with the title Starfleet Jobs and the line “Find your fictional Starfleet assignment.”">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image:alt" content="LCARS console with the title Starfleet Jobs and the line “Find your fictional Starfleet assignment.”">
+  <link rel="stylesheet" href="styles.css">
+  <script src="catalog.js" defer></script>
+  <script src="share-code.js" defer></script>
+  <script src="recommender.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <div class="intro-copy">
+        <h1>Starfleet Jobs</h1>
+        <p>Find your fictional Starfleet assignment.</p>
+      </div>
+    </header>
+    <section class="panel lookup" aria-label="Find a Starfleet assignment">
+      <form id="account-form">
+        <label for="account">Your Bluesky account</label>
+        <div class="field">
+          <input id="account" role="combobox" aria-autocomplete="list" aria-controls="accounts" aria-expanded="false"
+            aria-describedby="account-help" autocomplete="off" autocapitalize="none" spellcheck="false"
+            maxlength="2048" enterkeyhint="search" placeholder="Display name or @handle">
+          <ul id="accounts" role="listbox" aria-label="Bluesky account matches" hidden></ul>
+        </div>
+        <p id="search-status" class="message" role="status"></p>
+        <p id="account-help" class="help">
+          Search goes to Bluesky. This browser matches topics in your public posts and replies from the past six months. No login required.
+        </p>
+        <div class="actions">
+          <button id="submit" type="submit">Use my public posts</button>
+          <button id="general" class="secondary" type="button">Suggest jobs without posts</button>
+        </div>
+        <p id="lookup-status" class="message" role="status"></p>
+        <progress id="lookup-progress" aria-label="Finding Starfleet vacancies" hidden></progress>
+      </form>
+      <div class="schematic" aria-hidden="true">
+        <div class="schematic-ring"></div>
+        <div class="schematic-core"></div>
+        <div class="schematic-bank schematic-bank-left"></div>
+        <div class="schematic-bank schematic-bank-right"></div>
+      </div>
+    </section>
+    <section id="results" class="panel results" aria-labelledby="result-title" hidden>
+      <h2 id="result-title" tabindex="-1">Job suggestions</h2>
+      <p id="result-status" class="result-status"></p>
+      <ol id="jobs" aria-label="Job suggestions"></ol>
+      <div class="actions next">
+        <button id="more" class="secondary" type="button">Show five more</button>
+        <p id="batch-status" class="help" role="status"></p>
+      </div>
+    </section>
+    <footer>
+      <a href="https://github.com/meWho3000/System47-Releases">LCARS design inspiration · System 47</a>
+    </footer>
+  </main>
+</body>
+</html>

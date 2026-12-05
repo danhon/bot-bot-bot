@@ -69,3 +69,29 @@ slot on the timeline and wait for the next UTC slot before resuming.
 The [Starfleet Jobs pilot guide](docs/starfleet-claims-pilot.md) covers the
 allowlisted mention listener, private label writer, offline dry run and live
 activation prerequisites.
+
+## Hourly interaction report
+
+The hourly job polls each bot's Bluesky notifications and emails a combined
+report of likes, reposts, replies, quotes, mentions and follows through the
+fleet mailer. The email includes all interactions in Sonde's HTML digest layout
+and in plain text. It runs at :02, covers the preceding completed
+hour and includes each bot even when it received zero interactions. The job
+preserves the read state of the notifications in Bluesky. If the job misses a
+run, the next report resumes at the last successful delivery.
+
+Use the normal unit installation before enabling the timer.
+
+```sh
+systemctl --user enable --now bot-bot-bot-interaction-report.timer
+journalctl --user -u bot-bot-bot-interaction-report.service
+```
+
+To read a report without sending it, use the deployed account environment.
+
+```sh
+uv run --locked --env-file .env python interaction_report.py \
+  --state-dir ~/.local/state/bot-bot-bot/interaction-report --preview
+```
+
+Use `--preview-html` in place of `--preview` to print the HTML body.

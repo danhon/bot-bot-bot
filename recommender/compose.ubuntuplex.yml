@@ -1,0 +1,39 @@
+services:
+  app:
+    networks: [default, traefik_default]
+    logging:
+      driver: journald
+      options:
+        tag: "{{.Name}}"
+        labels: com.docker.compose.project
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik_default
+      - traefik.http.routers.bots-experiments.rule=Host(`bots.experiments.verylittlegravitas.com`) && (Path(`/starfleetjobs`) || PathPrefix(`/starfleetjobs/`))
+      - traefik.http.routers.bots-experiments.entrypoints=websecure
+      - traefik.http.routers.bots-experiments.tls.certresolver=le
+      - traefik.http.routers.bots-experiments.middlewares=public-guard@file,public-compress@file
+      - traefik.http.routers.bots-experiments.service=bots-experiments
+      - traefik.http.routers.bots-experiments-health.rule=Host(`bots.experiments.verylittlegravitas.com`) && Path(`/healthz`)
+      - traefik.http.routers.bots-experiments-health.entrypoints=websecure
+      - traefik.http.routers.bots-experiments-health.tls.certresolver=le
+      - traefik.http.routers.bots-experiments-health.priority=100
+      - traefik.http.routers.bots-experiments-health.service=bots-experiments
+      - traefik.http.services.bots-experiments.loadbalancer.server.port=8080
+      - homepage.group=Public Sites
+      - homepage.name=Bots Experiments
+      - homepage.icon=mdi-flask-outline
+      - homepage.href=https://bots.experiments.verylittlegravitas.com/starfleetjobs/
+      - homepage.description=Browser experiments for the bots
+      - homepage.instance=my-docker
+
+  share:
+    logging:
+      driver: journald
+      options:
+        tag: "{{.Name}}"
+        labels: com.docker.compose.project
+
+networks:
+  traefik_default:
+    external: true

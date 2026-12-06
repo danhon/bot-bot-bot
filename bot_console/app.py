@@ -19,6 +19,7 @@ from PIL import Image, UnidentifiedImageError
 from werkzeug.exceptions import HTTPException
 
 from bot_console.bluesky import Bluesky, ConsoleError
+from bot_console.sonde import SondeHistory
 from bot_console.store import Store
 from utils.bluesky import Account, fits_post
 
@@ -119,7 +120,7 @@ def decode_images(items):
 
 
 def create_app(*, operator=None, origin=None, alias_origin=None, ingress=None,
-               state_dir=None, account_file=None, provider=None):
+               state_dir=None, account_file=None, provider=None, history=None):
     app = Flask(__name__, static_folder=None)
     app.config.update(MAX_CONTENT_LENGTH=5_500_000)
     operator = operator or os.getenv("BOT_CONSOLE_OPERATOR", "")
@@ -131,6 +132,7 @@ def create_app(*, operator=None, origin=None, alias_origin=None, ingress=None,
     state_dir = Path(state_dir or os.getenv("BOT_CONSOLE_STATE", "/state"))
     account_file = Path(account_file or os.getenv("BOT_CONSOLE_CONFIG", "/config/accounts.json"))
     provider = provider if provider is not None else Bluesky(state_dir)
+    history = history if history is not None else SondeHistory(account_file.with_name("sonde-history.json"))
     store = Store(state_dir)
 
     if ingress not in {"canonical", "alias"} or (ingress == "alias" and not alias_host):
@@ -277,6 +279,20 @@ def create_app(*, operator=None, origin=None, alias_origin=None, ingress=None,
                 status = "disconnected"
             store.set_account(key, status, fingerprint(account), identity)
             return jsonify(account=account_view(key, account, store.states()[key], store.pending().get(account.did, ())))
+
+    @app.get("/api/accounts/<key>/history")
+    def activity_history(key):
+        if not KEY.fullmatch(key):
+            raise invalid("Invalid account.")
+        kind, cursor = request.args.get("kind", "all"), request.args.get("cursor")
+        if kind not in {"all", "reply", "mention", "like"} or (cursor is not None and (
+            not re.fullmatch(r"[A-Za-z0-9_-]{1,2048}", cursor)
+        )):
+            raise invalid("Choose a valid history filter or refresh the page.")
+        account = get_account(key)
+        if request.args.get("did") != account.did:
+            raise ConsoleError(409, "account-changed", "The account changed. Refresh the console and try again.")
+        return jsonify(history.page(account.did, kind, cursor))
 
     @app.get("/api/accounts/<key>/<any(posts,mentions,thread):view>")
     def feed(key, view):

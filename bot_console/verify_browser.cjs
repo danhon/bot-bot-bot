@@ -62,6 +62,23 @@ const concurrentId = "7ad6eaf1-b412-41eb-8a58-7c0b4e509a41";
           }
           return json({posts: action === "mentions" && id === jobs.id ? [mention] : []});
         }
+        if (action === "history") {
+          assert.equal(url.searchParams.get("did"), account.did);
+          const kind = url.searchParams.get("kind");
+          const cursor = url.searchParams.get("cursor");
+          const old = cursor === "older_page";
+          return json({
+            enrolled: id === jobs.id,
+            lastSyncAt: "2026-12-05T18:10:00Z",
+            nextCursor: id === jobs.id && !old ? "older_page" : null,
+            events: id !== jobs.id ? [] : [{
+              kind: kind === "all" ? "mention" : kind,
+              direction: "received", actor: {...mention.author, handle: old ? "older.example" : "reader.example"},
+              occurredAt: old ? "2026-12-02T18:10:00Z" : "2026-12-03T18:10:00Z",
+              postUri: mention.uri, text: null,
+            }],
+          });
+        }
         if (action === "thread") {
           assert.equal(url.searchParams.get("uri"),mention.uri);
           const root = {...mention,uri:"at://did:plc:reader/app.bsky.feed.post/root",text:"Looking at a new career."};
@@ -134,6 +151,24 @@ const concurrentId = "7ad6eaf1-b412-41eb-8a58-7c0b4e509a41";
     const jobsSwitch = page.getByRole("button",{name:/Starfleet Jobs/});
     const designsSwitch = page.getByRole("button",{name:/Trek Grand Designs/});
     await jobsSwitch.waitFor({timeout:3000});
+    const historyTab = page.getByRole("button", {name:"History", exact:true});
+    await historyTab.click();
+    await page.getByText("Mentioned this bot", {exact:true}).waitFor();
+    await page.getByLabel("Saved activity").selectOption("like");
+    await page.getByText("Liked a post", {exact:true}).waitFor();
+    await page.getByRole("button", {name:"Load older activity"}).click();
+    await page.getByText("@older.example", {exact:true}).waitFor();
+    assert.equal(await page.getByText("Liked a post",{exact:true}).count(), 2);
+    await page.getByRole("button", {name:"Open liked post"}).last().click();
+    await page.getByText("How do I apply?", {exact:true}).waitFor();
+    await page.getByRole("button", {name:"Close thread"}).click();
+    assert.equal(await page.getByRole("button", {name:"Open liked post"}).last()
+      .evaluate(node => node === document.activeElement), true);
+    await designsSwitch.click();
+    await historyTab.click();
+    await page.getByText("This account has no Sonde history.", {exact:true}).waitFor();
+    assert.equal(await page.getByText("@older.example", {exact:true}).count(), 0);
+    await jobsSwitch.click();
     await page.getByRole("button",{name:"Mentions",exact:true}).click();
     await page.getByRole("button",{name:/How do I apply/}).click();
     await page.getByRole("button",{name:"Reply as @jobs.example",exact:true}).last().click();

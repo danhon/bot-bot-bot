@@ -44,6 +44,20 @@ because the app passwords can be replaced and the account timelines are held
 in Bluesky. After losing the local state, check the account timeline before
 repeating any send whose outcome was uncertain.
 
+### Sonde history
+
+The **History** view pages through Sonde’s saved replies, mentions and likes
+for the selected bot. It uses Sonde’s last synchronization time, and it
+can read saved activity while the console’s Bluesky session is disconnected.
+Use **Open thread** to fetch the original thread for a saved interaction
+through a connected Bluesky account.
+
+To enable the view, create `~/.config/bot-console/sonde-history.json` with
+mode 600. Supply `origin` (Sonde’s HTTPS origin without a trailing slash)
+and `token` (the secret from Sonde’s dedicated `SONDE_BOT_HISTORY_TOKEN`
+setting).
+The private config mount provides the file to both console addresses.
+
 ## Route and deployment
 
 Gunicorn listens on `serve.sock` in the owner-only directory that contains

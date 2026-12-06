@@ -11,6 +11,10 @@ const REJECTED_WITHOUT_SEND = new Set([
 ]);
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const encoder = new TextEncoder();
+const ACTIVITY_VIEWS = ["mentions", "posts", "history"];
+const EVENT_NAMES = { like: "Liked a post", mention: "Mentioned this bot", reply: "Replied to this bot" };
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const AT_POST = /^at:\/\/(did:[a-z]+:[A-Za-z0-9.:%_-]+)\/app\.bsky\.feed\.post\/([A-Za-z0-9._~:-]{1,512})$/;
 const byId = id => document.getElementById(id);
 const accountPath = (account, operation) => "/api/accounts/" + encodeURIComponent(account.id) + "/" + operation;
 const accountReadPath = (account, operation, query = {}) => accountPath(account, operation) + "?" + new URLSearchParams({
@@ -184,6 +188,7 @@ function replaceAccounts(next) {
     if (workspace) releaseDraft(workspace.draft);
     const replacement = {
       did: account.did, draft: blankDraft(), view: "mentions", posts: [],
+      historyKind: "all", historyEvents: [], historyCursor: null, historyLoading: false,
       activityMessage: "", thread: null, connecting: false, sending: false,
       refreshRequired: false, resolving: false,
       uncertain: false, storageUnavailable: false, result: null, imageMessage: "",
@@ -236,16 +241,53 @@ function postIdentity(post) {
   return post.author.name ? post.author.name + " · " + handle : handle;
 }
 
-function renderActivity(account, workspace) {
-  for (const view of ["mentions", "posts"]) {
-    byId(view).setAttribute("aria-pressed", String(workspace.view === view));
-    byId(view).disabled = account.status !== "connected" || workspace.refreshRequired;
+function formatActivityDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Date unavailable" : dateFormat.format(date);
+}
+
+function renderHistoryEvent(event, account, workspace) {
+  const card = element("article", "", "history-event");
+  const actor = event.actor ?? {};
+  const author = actor.handle ? "@" + actor.handle : actor.name || actor.did || "Unknown account";
+  const heading = event.direction === "sent" ? "Sent a reply" : EVENT_NAMES[event.kind];
+  const content = element("div");
+  const time = element("time");
+  time.dateTime = event.occurredAt;
+  time.textContent = formatActivityDate(event.occurredAt);
+  content.append(element("strong", heading), element("p", author), time);
+  if (event.text) content.append(element("p", event.text, "post-copy"));
+  const uri = AT_POST.exec(event.postUri);
+  if (uri) {
+    const actions = element("div", "", "history-actions");
+    if (account.status === "connected") {
+      const open = button(event.kind === "like" ? "Open liked post" : "Open thread",
+        click => openThread(account, workspace, event.postUri, click.currentTarget));
+      actions.append(open);
+    }
+    const url = "https://bsky.app/profile/" + encodeURIComponent(uri[1]) + "/post/" + encodeURIComponent(uri[2]);
+    actions.append(blueskyLink(url, "View on Bluesky"));
+    content.append(actions);
   }
-  byId("refresh").disabled = account.status !== "connected" || workspace.refreshRequired;
+  card.append(avatarFor(actor), content);
+  return card;
+}
+
+function renderActivity(account, workspace) {
+  const history = workspace.view === "history";
+  for (const view of ACTIVITY_VIEWS) {
+    byId(view).setAttribute("aria-pressed", String(workspace.view === view));
+    byId(view).disabled = workspace.refreshRequired;
+  }
+  byId("refresh").disabled = workspace.refreshRequired || (!history && account.status !== "connected");
+  byId("history-filter").hidden = !history;
+  byId("history-kind").value = workspace.historyKind;
+  byId("older-activity").hidden = !history || !workspace.historyCursor;
+  byId("older-activity").disabled = workspace.historyLoading;
   byId("activity-status").textContent = workspace.activityMessage;
-  const nodes = workspace.posts.map(post => {
-    const open = button("", () => openThread(account, workspace, post.uri), "post");
-    open.dataset.uri = post.uri;
+  const nodes = history ? workspace.historyEvents.map(event => renderHistoryEvent(event, account, workspace))
+    : workspace.posts.map(post => {
+    const open = button("", click => openThread(account, workspace, post.uri, click.currentTarget), "post");
     const summary = element("span");
     summary.append(element("strong", postIdentity(post)), element("small", post.text || "Post with no text"));
     open.append(avatarFor(post.author), summary);
@@ -387,9 +429,9 @@ function isActive(account, workspace) {
     && workspaces.get(account.id) === workspace;
 }
 
-function isCurrentRead(account, workspace, read) {
+function isCurrentRead(account, workspace, read, requireConnection = true) {
   return !read.signal.aborted && isActive(account, workspace) && !workspace.refreshRequired
-    && currentAccount() === account && account.status === "connected";
+    && currentAccount() === account && (!requireConnection || account.status === "connected");
 }
 
 function refreshAccountAfterError(error, account, workspace) {
@@ -397,6 +439,8 @@ function refreshAccountAfterError(error, account, workspace) {
   if (error.code === "expired") account.status = "expired";
   workspace.refreshRequired = true;
   workspace.posts = [];
+  workspace.historyEvents = [];
+  workspace.historyCursor = null;
   workspace.thread = null;
   workspace.activityMessage = error.message;
   if (isActive(account, workspace)) renderWorkspace();
@@ -404,12 +448,51 @@ function refreshAccountAfterError(error, account, workspace) {
   return true;
 }
 
-async function loadActivity() {
+async function loadHistory(account, workspace, older) {
+  if (!older) {
+    workspace.historyEvents = [];
+    workspace.historyCursor = null;
+  }
+  const cursor = workspace.historyCursor;
+  if (older && !cursor) return;
+  const read = new AbortController();
+  activityRead = read;
+  workspace.historyLoading = true;
+  workspace.activityMessage = older ? "Loading older activity…" : "Loading saved activity…";
+  renderActivity(account, workspace);
+  try {
+    const query = { kind: workspace.historyKind };
+    if (cursor) query.cursor = cursor;
+    const page = await api(accountReadPath(account, "history", query), { signal: read.signal });
+    if (!isCurrentRead(account, workspace, read, false)) return;
+    if (page.enrolled) workspace.historyEvents.push(...page.events);
+    else workspace.historyEvents = [];
+    workspace.historyCursor = page.nextCursor;
+    if (!page.enrolled) workspace.activityMessage = "This account has no Sonde history.";
+    else if (!workspace.historyEvents.length) workspace.activityMessage = page.lastSyncAt
+      ? "No saved activity for this filter." : "Waiting for Sonde’s first collection for this account.";
+    else workspace.activityMessage = page.lastSyncAt
+      ? "Saved by Sonde · Last synced " + formatActivityDate(page.lastSyncAt)
+      : "Saved by Sonde · First collection still incomplete";
+  } catch (error) {
+    if (!isCurrentRead(account, workspace, read, false) || refreshAccountAfterError(error, account, workspace)) return;
+    if (error.code === "history-cursor") workspace.historyCursor = null;
+    workspace.activityMessage = error.message;
+  } finally {
+    if (isCurrentRead(account, workspace, read, false)) {
+      workspace.historyLoading = false;
+      renderActivity(account, workspace);
+    }
+  }
+}
+
+async function loadActivity({ older = false } = {}) {
   activityRead?.abort();
   const account = currentAccount();
   if (!account) return;
   const workspace = workspaces.get(account.id);
   if (workspace.refreshRequired) return;
+  if (workspace.view === "history") return loadHistory(account, workspace, older);
   workspace.posts = [];
   if (account.status !== "connected") {
     workspace.activityMessage = "Connect this account to see its activity.";
@@ -434,23 +517,23 @@ async function loadActivity() {
   }
 }
 
-async function openThread(account, workspace, uri) {
+async function openThread(account, workspace, uri, invoker) {
   threadRead?.abort();
   const read = new AbortController();
   threadRead = read;
-  workspace.thread = { selected: uri, posts: [], message: "Loading thread…" };
+  workspace.thread = { selected: uri, posts: [], message: "Loading thread…", invoker };
   renderThread(account, workspace);
   byId("thread-title").focus();
   try {
     const thread = await api(accountReadPath(account, "thread", { uri }), { signal: read.signal });
     if (!isCurrentRead(account, workspace, read)) return;
     if (thread.selected !== uri) throw new Error("Bluesky returned a different thread. Open the thread again.");
-    workspace.thread = { posts: thread.posts, selected: thread.selected, message: "" };
+    workspace.thread = { posts: thread.posts, selected: thread.selected, message: "", invoker };
     renderThread(account, workspace);
   } catch (error) {
     if (!isCurrentRead(account, workspace, read) || refreshAccountAfterError(error, account, workspace)) return;
     workspace.thread.message = error.message;
-    renderWorkspace();
+    renderThread(account, workspace);
   }
 }
 
@@ -643,7 +726,7 @@ byId("connection").addEventListener("click", async () => {
   }
 });
 
-for (const view of ["mentions", "posts"]) {
+for (const view of ACTIVITY_VIEWS) {
   byId(view).addEventListener("click", () => {
     const workspace = workspaces.get(activeId);
     workspace.view = view;
@@ -654,14 +737,22 @@ for (const view of ["mentions", "posts"]) {
   });
 }
 byId("refresh").addEventListener("click", loadActivity);
+byId("older-activity").addEventListener("click", () => loadActivity({ older: true }));
+byId("history-kind").addEventListener("change", event => {
+  const workspace = workspaces.get(activeId);
+  workspace.historyKind = event.target.value;
+  threadRead?.abort();
+  workspace.thread = null;
+  renderThread(currentAccount(), workspace);
+  loadActivity();
+});
 byId("close-thread").addEventListener("click", () => {
   const workspace = workspaces.get(activeId);
   threadRead?.abort();
-  const selected = workspace.thread.selected;
+  const invoker = workspace.thread.invoker;
   workspace.thread = null;
   renderThread(currentAccount(), workspace);
-  const target = [...byId("activity").querySelectorAll("button")].find(node => node.dataset.uri === selected);
-  (target || byId(workspace.view)).focus();
+  (invoker?.isConnected ? invoker : byId(workspace.view)).focus();
 });
 byId("post-text").addEventListener("input", event => {
   const workspace = workspaces.get(activeId);

@@ -24,7 +24,7 @@ main { display: grid; grid-template-columns: minmax(225px, 1fr) minmax(0, 2fr); 
 section { background: var(--panel); border: 1px solid var(--line); border-radius: .7rem; padding: 1rem; overflow-wrap: anywhere }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem }
 fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0 }
-button, input, textarea { font: inherit }
+button, input, select, textarea { font: inherit }
 button { color: inherit; background: var(--control); border: 1px solid var(--line); border-radius: .45rem; padding: .45rem .65rem; min-height: 2.75rem; cursor: pointer }
 button:disabled { cursor: default; opacity: .64 }
 button:enabled:hover { border-color: var(--accent) }
@@ -39,6 +39,12 @@ button[aria-pressed="true"], .primary { background: var(--accent); color: var(--
 .section-heading, nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .65rem }
 .section-heading h2, .section-heading h3, .composer-heading h2, .composer-heading p { margin: 0 }
 nav { justify-content: start }
+#history-filter { display: block; margin-bottom: .65rem }
+#history-kind { color: inherit; background: var(--control); border: 1px solid var(--line); border-radius: .4rem; padding: .35rem }
+.history-event { display: flex; align-items: start; gap: .65rem; padding: .65rem 0; border-bottom: 1px solid var(--line) }
+.history-event:last-child { border-bottom: 0 }
+.history-event time { color: var(--muted); font-size: .85rem }
+.history-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-top: .3rem }
 #connection-panel, #thread { margin-top: .85rem }
 #connection-help:not(:empty) { margin-top: .5rem }
 #thread ol { list-style: none; padding: 0 }

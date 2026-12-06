@@ -33,9 +33,19 @@
         <nav aria-label="Activity view">
           <button type="button" id="mentions" aria-pressed="true">Mentions</button>
           <button type="button" id="posts" aria-pressed="false">Recent posts</button>
+          <button type="button" id="history" aria-pressed="false">History</button>
         </nav>
+        <label id="history-filter" hidden>Saved activity
+          <select id="history-kind">
+            <option value="all">All interactions</option>
+            <option value="reply">Replies</option>
+            <option value="mention">Mentions</option>
+            <option value="like">Likes</option>
+          </select>
+        </label>
         <p id="activity-status" class="muted" role="status"></p>
         <div id="activity"></div>
+        <button id="older-activity" type="button" hidden>Load older activity</button>
         <section id="thread" aria-labelledby="thread-title" hidden>
           <div class="section-heading">
             <h3 id="thread-title" tabindex="-1">Thread</h3>

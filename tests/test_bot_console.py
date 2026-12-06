@@ -44,6 +44,7 @@ class ConsoleTests(unittest.TestCase):
         self.config.write_text(json.dumps(self.accounts))
         self.config.chmod(0o600)
         self.provider = Mock()
+        self.history = Mock()
         self.provider.connect.side_effect = lambda _, account: {
             "handle": account.handle, "did": account.did, "name": "", "avatar": "",
         }
@@ -55,7 +56,21 @@ class ConsoleTests(unittest.TestCase):
 
     def app(self):
         return create_app(operator="operator@example.test", origin=ORIGIN, state_dir=self.root / "state",
-                          account_file=self.config, provider=self.provider)
+                          account_file=self.config, provider=self.provider, history=self.history)
+
+    def test_history_requires_operator_and_selected_did_but_not_a_bluesky_session(self):
+        path = "/api/accounts/jobs/history?did=did:plc:jobs&kind=like&cursor=next_page"
+        self.assertEqual(self.client.get(path, base_url=BACKEND).status_code, 403)
+        wrong = path.replace("did:plc:jobs", "did:plc:designs")
+        self.assertEqual(self.client.get(wrong, headers=OPERATOR, base_url=BACKEND).status_code, 409)
+        self.history.page.assert_not_called()
+        self.history.page.return_value = {"enrolled": True, "events": [], "nextCursor": None}
+        response = self.client.get(path, headers=OPERATOR, base_url=BACKEND)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json, self.history.page.return_value)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.history.page.assert_called_once_with("did:plc:jobs", "like", "next_page")
+        self.provider.connect.assert_not_called()
 
     def connect(self, name):
         response = self.connection(name, "connect")

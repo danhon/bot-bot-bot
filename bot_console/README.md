@@ -57,6 +57,8 @@ mode 600. Supply `origin` (Sonde’s HTTPS origin without a trailing slash)
 and `token` (the secret from Sonde’s dedicated `SONDE_BOT_HISTORY_TOKEN`
 setting).
 The private config mount provides the file to both console addresses.
+The ubuntuplex Compose overlays prefer the existing fleet bridge for
+outbound traffic so both console services reach Sonde’s private HTTPS API.
 
 ## Route and deployment
 

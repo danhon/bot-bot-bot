@@ -2,7 +2,10 @@ services:
   app:
     mem_limit: 192m
     mem_reservation: 48m
-    networks: [default, traefik_default]
+    networks:
+      default: {}
+      traefik_default:
+        gw_priority: 1
     volumes:
       - type: bind
         source: ${BOT_CONSOLE_CONFIG_DIR:-${HOME}/.config/bot-console}

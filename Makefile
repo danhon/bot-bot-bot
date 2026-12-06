@@ -18,4 +18,4 @@ deploy:
 	$(UV) sync --locked --python $(PYTHON_VERSION)
 
 test:
-	$(UV) run --locked python -m unittest discover -s tests -v
+	$(UV) run --locked --extra bot-console python -m unittest discover -s tests -v

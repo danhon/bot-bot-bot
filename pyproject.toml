@@ -11,3 +11,10 @@ dependencies = [
     "tracery==0.1.1",
     "websockets>=16,<17",
 ]
+
+[project.optional-dependencies]
+bot-console = [
+    "flask>=3.1,<4",
+    "gunicorn>=23,<24",
+    "pillow>=12,<13",
+]

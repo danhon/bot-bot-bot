@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bot test console</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Bot test console</h1>
+    <p class="muted">Test Bluesky posts and replies from your bot accounts.</p>
+  </header>
+  <main>
+    <section class="accounts-panel" aria-labelledby="accounts-title">
+      <h2 id="accounts-title">Bot accounts</h2>
+      <div id="accounts"></div>
+      <p id="accounts-status" role="status">Loading accounts…</p>
+      <button id="reload-accounts" type="button" hidden>Try again</button>
+      <div id="connection-panel" hidden>
+        <button id="connection" type="button"></button>
+        <p id="connection-help" class="muted"></p>
+      </div>
+    </section>
+    <div class="workspace" id="workspace" hidden>
+      <section aria-labelledby="activity-title">
+        <div class="section-heading">
+          <h2 id="activity-title">Activity</h2>
+          <button id="refresh" type="button">Refresh</button>
+        </div>
+        <nav aria-label="Activity view">
+          <button type="button" id="mentions" aria-pressed="true">Mentions</button>
+          <button type="button" id="posts" aria-pressed="false">Recent posts</button>
+        </nav>
+        <p id="activity-status" class="muted" role="status"></p>
+        <div id="activity"></div>
+        <section id="thread" aria-labelledby="thread-title" hidden>
+          <div class="section-heading">
+            <h3 id="thread-title" tabindex="-1">Thread</h3>
+            <button type="button" id="close-thread">Close thread</button>
+          </div>
+          <p id="thread-status" class="muted" role="status"></p>
+          <ol id="thread-posts"></ol>
+        </section>
+      </section>
+      <section aria-labelledby="composer-title">
+        <div class="composer-heading">
+          <span id="composer-avatar" class="avatar" aria-hidden="true"></span>
+          <div>
+            <h2 id="composer-title">Test composer</h2>
+            <p id="sender"></p>
+          </div>
+        </div>
+        <div id="reply-target" class="reply" hidden>
+          <p id="reply-context"></p>
+          <button type="button" id="clear-reply">Clear reply target</button>
+        </div>
+        <form id="compose">
+          <fieldset id="draft">
+            <label for="post-text">Post text</label>
+            <textarea id="post-text" rows="4" aria-describedby="text-size"></textarea>
+            <p id="text-size" class="muted"></p>
+            <div class="image-picker">
+              <label for="images">Attach images</label>
+              <input id="images" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="image-help">
+              <p id="image-help" class="muted">Up to four still images, 1 MB each. Add alt text for each image.</p>
+            </div>
+            <div id="attachments"></div>
+            <button id="send" class="primary" type="submit"></button>
+          </fieldset>
+        </form>
+        <p id="composer-status" class="muted" role="status"></p>
+        <div id="send-message" role="status"></div>
+        <button id="discard" type="button" hidden>Discard uncertain draft</button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

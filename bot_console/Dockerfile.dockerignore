@@ -1,0 +1,9 @@
+**
+!pyproject.toml
+!uv.lock
+!bot.py
+!bot_console/*.py
+!bot_console/static/*.html
+!bot_console/static/*.css
+!bot_console/static/*.js
+!utils/*.py

@@ -1,0 +1,38 @@
+name: bot-console
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: bot_console/Dockerfile
+      args: [BUILD_SHA]
+    restart: unless-stopped
+    user: "${BOT_CONSOLE_UID:-1000}:${BOT_CONSOLE_GID:-1000}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:mode=1777,size=32m
+    environment:
+      BOT_CONSOLE_OPERATOR: "${BOT_CONSOLE_OPERATOR:?Set BOT_CONSOLE_OPERATOR in the private environment file}"
+      BOT_CONSOLE_ORIGIN: "${BOT_CONSOLE_ORIGIN:?Set BOT_CONSOLE_ORIGIN in the private environment file}"
+      BOT_CONSOLE_CONFIG: /config/accounts.json
+      BOT_CONSOLE_STATE: /state
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import socket
+          with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+              sock.settimeout(2)
+              sock.connect("/state/serve.sock")
+              sock.sendall(b"GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+              with sock.makefile("rb") as response:
+                  if response.readline().split()[1:2] != [b"200"]:
+                      raise SystemExit(1)
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s

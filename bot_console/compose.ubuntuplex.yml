@@ -1,0 +1,21 @@
+services:
+  app:
+    mem_limit: 192m
+    mem_reservation: 48m
+    volumes:
+      - type: bind
+        source: ${BOT_CONSOLE_CONFIG_DIR:-${HOME}/.config/bot-console}
+        target: /config
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${BOT_CONSOLE_STATE_DIR:-${HOME}/.local/state/bot-console}
+        target: /state
+        bind:
+          create_host_path: false
+    logging:
+      driver: journald
+      options:
+        tag: "{{.Name}}"
+        labels: com.docker.compose.project

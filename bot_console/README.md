@@ -11,15 +11,15 @@ From the repository root on the fleet host, start with owner-only config and
 state directories.
 
 ```sh
-install -d -m 700 ~/.config/bot-console ~/.local/state/bot-console
+install -d -m 700 ~/.config/bot-console ~/.local/state/bot-console ~/.local/state/bot-console/data
 test -e ~/.config/bot-console/compose.env ||
   install -m 600 bot_console/.env.example ~/.config/bot-console/compose.env
 ```
 
 Set `BOT_CONSOLE_OPERATOR` to the exact Tailscale login allowed to use the
 console. Set `BOT_CONSOLE_ORIGIN` to the HTTPS Serve origin including its port
-and with no trailing slash. Set the UID and GID to the owner of the two
-directories. Compose mounts the config read-only and the separate console state
+and with no trailing slash. Set the UID and GID to the owner of these
+directories. Compose mounts the config read-only and the console data
 read-write.
 
 Create `~/.config/bot-console/accounts.json` with mode 600. Each account has its
@@ -38,7 +38,7 @@ unavailable. The values below are examples.
 }
 ```
 
-Keep scheduler credentials out of this file. The console state directory
+Keep scheduler credentials out of this file. The console `data/` directory
 contains its own sessions and send receipts. It has no off-box backup by choice
 because the app passwords can be replaced and the account timelines are held
 in Bluesky. After losing the local state, check the account timeline before
@@ -46,7 +46,8 @@ repeating any send whose outcome was uncertain.
 
 ## Route and deployment
 
-Gunicorn listens on the Unix socket in the owner-only state directory. The
+Gunicorn listens on `serve.sock` in the owner-only directory that contains
+`data/`. The socket stays at its existing host path. The
 private route uses a dedicated Tailscale Serve HTTPS listener on port `8443`.
 Serve sends the verified `Tailscale-User-Login` identity to the app, which checks
 the one configured operator. This requires MagicDNS and HTTPS certificates

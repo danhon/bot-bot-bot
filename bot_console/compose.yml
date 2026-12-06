@@ -16,6 +16,7 @@ services:
     environment:
       BOT_CONSOLE_OPERATOR: "${BOT_CONSOLE_OPERATOR:?Set BOT_CONSOLE_OPERATOR in the private environment file}"
       BOT_CONSOLE_ORIGIN: "${BOT_CONSOLE_ORIGIN:?Set BOT_CONSOLE_ORIGIN in the private environment file}"
+      BOT_CONSOLE_ALIAS_ORIGIN: "${BOT_CONSOLE_ALIAS_ORIGIN:-}"
       BOT_CONSOLE_CONFIG: /config/accounts.json
       BOT_CONSOLE_STATE: /state
     healthcheck:
@@ -27,7 +28,7 @@ services:
           import socket
           with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
               sock.settimeout(2)
-              sock.connect("/state/serve.sock")
+              sock.connect("/socket/serve.sock")
               sock.sendall(b"GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
               with sock.makefile("rb") as response:
                   if response.readline().split()[1:2] != [b"200"]:

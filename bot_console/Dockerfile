@@ -15,4 +15,4 @@ COPY utils/*.py ./utils/
 ARG BUILD_SHA=dev
 ENV BUILD_SHA=${BUILD_SHA} PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER 1000:1000
-CMD ["/app/.venv/bin/gunicorn", "--bind", "unix:/state/serve.sock", "--workers", "1", "--threads", "2", "--timeout", "90", "--umask", "63", "bot_console.app:app"]
+CMD ["/app/.venv/bin/gunicorn", "--bind", "unix:/socket/serve.sock", "--workers", "1", "--threads", "2", "--timeout", "90", "--umask", "63", "bot_console.app:app"]

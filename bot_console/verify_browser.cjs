@@ -9,6 +9,9 @@ const designs = {id:"designs",handle:"designs.example",did:"did:plc:designs",nam
 const mention = {uri:"at://did:plc:reader/app.bsky.feed.post/reply",cid:"reply",text:"How do I apply?",createdAt:"2026-12-05T18:10:00Z",url:"https://bsky.app/profile/reader.example/post/reply",author:{did:"did:plc:reader",handle:"reader.example",name:"Reader",avatar:""}};
 const fixturePng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jJD8AAAAASUVORK5CYII=", "base64");
 const origin = "https://console.example.test";
+const aliasOrigin = "https://console-alias.example.test";
+const serverOnlyId = "379d7d14-4cdb-4e53-a4d0-068c9f139b20";
+const concurrentId = "7ad6eaf1-b412-41eb-8a58-7c0b4e509a41";
 
 (async () => {
   const browser = await chromium.launch();
@@ -19,7 +22,8 @@ const origin = "https://console.example.test";
     const sends = [];
     const resolutions = [];
     const heldRequests = new Map();
-    const accounts = {jobs:{...jobs},designs:{...designs}};
+    const accounts = {jobs:{...jobs,pendingSends:[]},designs:{...designs,pendingSends:[]}};
+    let aliasAccountReads = 0;
     let expireDesigns = false;
     let changeDesigns = false;
     let holdDesignSend = null;
@@ -29,10 +33,13 @@ const origin = "https://console.example.test";
     await page.context().route("**/*", async route => {
       const request = route.request();
       const url = new URL(request.url());
-      assert.equal(url.origin, origin);
+      assert([origin,aliasOrigin].includes(url.origin));
       const match = url.pathname.match(/^\/api\/accounts\/([^/]+)\/(.+)$/);
       const json = (body, status = 200) => route.fulfill({json:body,status});
-      if (url.pathname === "/api/accounts") return json({accounts:Object.values(accounts)});
+      if (url.pathname === "/api/accounts") {
+        if (url.origin === aliasOrigin) aliasAccountReads++;
+        return json({accounts:Object.values(accounts)});
+      }
       if (match) {
         const [,id,action] = match;
         const account = accounts[id];
@@ -61,7 +68,7 @@ const origin = "https://console.example.test";
           return json({posts:[root,mention],selected:mention.uri});
         }
         assert.equal(request.headers()["x-bot-console"],"1");
-        assert.equal(request.headers().origin,origin);
+        assert.equal(request.headers().origin,url.origin);
         if (action === "disconnect" || action === "connect") {
           assert.deepEqual(request.postDataJSON(), {did:account.did,generation:account.generation});
           account.status = action === "disconnect" ? "disconnected" : "connected";
@@ -71,12 +78,13 @@ const origin = "https://console.example.test";
         if (action === "resolve-send") {
           const {did,requestId} = request.postDataJSON();
           assert.equal(did,account.did);
-          assert(sends.some(send=>send.id === id && send.body.requestId === requestId));
+          assert(account.pendingSends.includes(requestId) || sends.some(send=>send.id === id && send.body.requestId === requestId));
           resolutions.push({id,did,requestId});
           if (rejectResolution) {
             rejectResolution = false;
             return json({error:"unavailable",message:"The send record is temporarily unavailable."},503);
           }
+          account.pendingSends = account.pendingSends.filter(pendingId=>pendingId !== requestId);
           const held = heldRequests.get(requestId);
           if (held) {
             held.resolving();
@@ -87,6 +95,9 @@ const origin = "https://console.example.test";
         }
         assert.equal(action,"send");
         sends.push({id,body:request.postDataJSON()});
+        if (account.pendingSends.length) {
+          return json({error:"pending-send",message:"Resolve the earlier send before posting.",pendingSends:account.pendingSends},409);
+        }
         if (id === designs.id && holdDesignSend) {
           const hold = holdDesignSend;
           holdDesignSend = null;
@@ -226,6 +237,30 @@ const origin = "https://console.example.test";
     await page.getByRole("button",{name:"Disconnect @designs.example"}).click();
     await page.getByRole("button",{name:"Connect @designs.example"}).waitFor();
     assert.match(await jobsSwitch.innerText(),/Connected/);
+    accounts.jobs.pendingSends = [serverOnlyId];
+    const alias = await context.newPage();
+    alias.on("pageerror",err=>errors.push(err.message));
+    await alias.goto(aliasOrigin);
+    assert.equal(await alias.evaluate(()=>localStorage.length),0);
+    const aliasDiscard = alias.getByRole("button",{name:"Discard uncertain draft"});
+    await aliasDiscard.waitFor({timeout:3000});
+    assert(await alias.getByRole("textbox",{name:"Post text"}).isDisabled());
+    await aliasDiscard.click();
+    await aliasDiscard.waitFor({state:"hidden"});
+    assert.deepEqual(resolutions.at(-1),{id:jobs.id,did:jobs.did,requestId:serverOnlyId});
+    accounts.jobs.pendingSends = [concurrentId];
+    const beforeConflict = aliasAccountReads;
+    await alias.getByRole("textbox",{name:"Post text"}).fill("Race with a send from the other URL");
+    await alias.getByRole("button",{name:"Send post as @jobs.example"}).click();
+    await aliasDiscard.waitFor({timeout:3000});
+    assert(!await alias.evaluate(id=>JSON.stringify({...localStorage}).includes(id),sends.at(-1).body.requestId));
+    await aliasDiscard.click();
+    await aliasDiscard.waitFor({state:"hidden"});
+    assert(aliasAccountReads > beforeConflict);
+    assert.deepEqual(resolutions.at(-1),{id:jobs.id,did:jobs.did,requestId:concurrentId});
+    assert.equal(await alias.getByRole("textbox",{name:"Post text"}).inputValue(),
+      "Race with a send from the other URL");
+    await alias.close();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
     assert.deepEqual(errors,[]);
     console.log("Browser flow verified: isolated drafts, reply/image payload and sender, uncertain send lock, selective disconnect, no page errors or horizontal overflow.");

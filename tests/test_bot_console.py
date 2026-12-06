@@ -93,6 +93,27 @@ class ConsoleTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/accounts", base_url=BACKEND, headers=OPERATOR)
                          .headers["Referrer-Policy"], "same-origin")
 
+    def test_experiments_ingress_requires_its_own_browser_session(self):
+        state = self.root / "state"
+        state.mkdir(mode=0o700)
+        key = state / "alias-signing.key"
+        key.write_bytes(b"a" * 32)
+        key.chmod(0o600)
+        alias = "https://alias.example"
+        client = create_app(operator="operator@example.test", origin=ORIGIN, alias_origin=alias,
+                            ingress="alias", state_dir=state, account_file=self.config,
+                            provider=self.provider).test_client()
+        page = client.get("/", base_url=alias, headers={"X-Forwarded-Proto": "https"})
+        self.assertEqual(page.status_code, 303)
+        self.assertEqual(page.headers["Location"], "/sign-in")
+        spoof = client.get("/api/accounts", base_url=alias, headers={
+            **OPERATOR, "X-Forwarded-Host": "alias.example",
+        })
+        self.assertEqual(spoof.status_code, 403)
+        self.assertEqual(client.post("/sign-in/finish", base_url=alias, headers={
+            "X-Forwarded-Proto": "https", "X-Bot-Console": "1", "Origin": ORIGIN,
+        }, json={}).status_code, 403)
+
     def test_account_sessions_survive_restart_and_disconnect_is_independent(self):
         self.connect("jobs")
         generation = self.connect("designs")
@@ -195,6 +216,23 @@ class ConsoleTests(unittest.TestCase):
         resolved = self.client.post("/api/accounts/jobs/resolve-send", headers=WRITE, base_url=BACKEND,
                                     json={k: payload[k] for k in ("did", "requestId")})
         self.assertEqual(resolved.json, {"state": "confirmed", "receipt": receipt})
+
+    def test_shared_unresolved_send_blocks_new_requests_until_acknowledged(self):
+        generation = self.connect("jobs")
+        original = self.draft(generation)
+        self.provider.send.side_effect = ConsoleError(502, "ambiguous", "Check recent posts.", uncertain=True)
+        self.assertEqual(self.send(original).json["error"], "ambiguous")
+        accounts = self.client.get("/api/accounts", base_url=BACKEND, headers=OPERATOR).json["accounts"]
+        self.assertEqual(next(a for a in accounts if a["id"] == "jobs")["pendingSends"], [original["requestId"]])
+        another = self.draft(generation)
+        self.assertEqual(self.send(another).json["pendingSends"], [original["requestId"]])
+        self.provider.send.assert_called_once()
+        resolved = self.client.post("/api/accounts/jobs/resolve-send", headers=WRITE, base_url=BACKEND,
+                                    json={k: original[k] for k in ("did", "requestId")})
+        self.assertEqual(resolved.json, {"state": "unknown"})
+        self.assertEqual(self.send(original).json["error"], "ambiguous")
+        self.provider.send.side_effect = None
+        self.assertEqual(self.send(another).status_code, 200)
 
     def test_resolve_waits_for_an_inflight_send(self):
         payload = self.draft(self.connect("jobs"))

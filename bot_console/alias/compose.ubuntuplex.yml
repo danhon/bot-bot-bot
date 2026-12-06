@@ -1,0 +1,50 @@
+services:
+  app:
+    mem_limit: 192m
+    mem_reservation: 48m
+    networks: [default, traefik_default]
+    volumes:
+      - type: bind
+        source: ${BOT_CONSOLE_CONFIG_DIR:-${HOME}/.config/bot-console}
+        target: /config
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${BOT_CONSOLE_STATE_DIR:-${HOME}/.local/state/bot-console}/data
+        target: /state
+        bind:
+          create_host_path: false
+    logging:
+      driver: journald
+      options:
+        tag: "{{.Name}}"
+        labels: com.docker.compose.project
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik_default
+      - traefik.http.routers.bot-console-alias.rule=Host(`bot-console.experiments.verylittlegravitas.com`)
+      - traefik.http.routers.bot-console-alias.entrypoints=websecure
+      - traefik.http.routers.bot-console-alias.tls.certresolver=le
+      - traefik.http.routers.bot-console-alias.middlewares=public-guard@file,bot-console-alias-strip-tailnet@docker
+      - traefik.http.routers.bot-console-alias.service=bot-console-alias
+      - traefik.http.routers.bot-console-alias.observability.accesslogs=false
+      - traefik.http.routers.bot-console-alias-health.rule=Host(`bot-console.experiments.verylittlegravitas.com`) && Path(`/healthz`)
+      - traefik.http.routers.bot-console-alias-health.entrypoints=websecure
+      - traefik.http.routers.bot-console-alias-health.tls.certresolver=le
+      - traefik.http.routers.bot-console-alias-health.middlewares=bot-console-alias-strip-tailnet@docker
+      - traefik.http.routers.bot-console-alias-health.service=bot-console-alias
+      - traefik.http.routers.bot-console-alias-health.priority=1000
+      - traefik.http.routers.bot-console-alias-health.observability.accesslogs=false
+      - traefik.http.middlewares.bot-console-alias-strip-tailnet.headers.customrequestheaders.Tailscale-User-Login=
+      - traefik.http.services.bot-console-alias.loadbalancer.server.port=8080
+      - homepage.group=Projects
+      - homepage.name=Bot Test Console
+      - homepage.icon=mdi-robot-outline
+      - homepage.href=https://bot-console.experiments.verylittlegravitas.com/
+      - homepage.description=Private Bluesky bot testing
+      - homepage.instance=my-docker
+
+networks:
+  traefik_default:
+    external: true

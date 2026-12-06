@@ -1,0 +1,29 @@
+name: bot-console-alias
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: bot_console/Dockerfile
+      args: [BUILD_SHA]
+    command: ["/app/.venv/bin/gunicorn", "--bind", "0.0.0.0:8080", "--workers", "1", "--threads", "2", "--timeout", "90", "--umask", "63", "bot_console.app:app"]
+    restart: unless-stopped
+    user: "${BOT_CONSOLE_UID:-1000}:${BOT_CONSOLE_GID:-1000}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:mode=1777,size=32m
+    environment:
+      BOT_CONSOLE_INGRESS: alias
+      BOT_CONSOLE_OPERATOR: "${BOT_CONSOLE_OPERATOR:?Set BOT_CONSOLE_OPERATOR in the private environment file}"
+      BOT_CONSOLE_ORIGIN: "${BOT_CONSOLE_ORIGIN:?Set BOT_CONSOLE_ORIGIN in the private environment file}"
+      BOT_CONSOLE_ALIAS_ORIGIN: https://bot-console.experiments.verylittlegravitas.com
+      BOT_CONSOLE_CONFIG: /config/accounts.json
+      BOT_CONSOLE_STATE: /state
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/healthz', timeout=2).close()"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s

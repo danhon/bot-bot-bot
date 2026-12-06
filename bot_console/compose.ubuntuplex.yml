@@ -10,8 +10,13 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: ${BOT_CONSOLE_STATE_DIR:-${HOME}/.local/state/bot-console}
+        source: ${BOT_CONSOLE_STATE_DIR:-${HOME}/.local/state/bot-console}/data
         target: /state
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${BOT_CONSOLE_STATE_DIR:-${HOME}/.local/state/bot-console}
+        target: /socket
         bind:
           create_host_path: false
     logging:

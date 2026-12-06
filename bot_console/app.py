@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from atproto_post.text import graphemes
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, redirect, request, send_from_directory
 from PIL import Image, UnidentifiedImageError
 from werkzeug.exceptions import HTTPException
 
@@ -59,7 +59,7 @@ def fingerprint(account):
     return sha256(json.dumps(fields).encode()).hexdigest()
 
 
-def account_view(key, account, saved):
+def account_view(key, account, saved, pending=()):
     state = saved["status"] if saved else "disconnected"
     if state == "connected" and saved["fingerprint"] != fingerprint(account):
         state = "expired"
@@ -68,6 +68,7 @@ def account_view(key, account, saved):
         "id": key, "did": account.did, "handle": account.handle, "name": identity.get("name", ""),
         "avatar": identity.get("avatar", ""), "status": state, "available": bool(account.app_password),
         "generation": saved["generation"] if saved else 0,
+        "pendingSends": list(pending),
     }
 
 
@@ -117,31 +118,61 @@ def decode_images(items):
     return images
 
 
-def create_app(*, operator=None, origin=None, state_dir=None, account_file=None, provider=None):
+def create_app(*, operator=None, origin=None, alias_origin=None, ingress=None,
+               state_dir=None, account_file=None, provider=None):
     app = Flask(__name__, static_folder=None)
     app.config.update(MAX_CONTENT_LENGTH=5_500_000)
     operator = operator or os.getenv("BOT_CONSOLE_OPERATOR", "")
     origin = origin or os.getenv("BOT_CONSOLE_ORIGIN", "")
     origin_host = urlsplit(origin).netloc.lower()
+    alias_origin = alias_origin or os.getenv("BOT_CONSOLE_ALIAS_ORIGIN", "")
+    ingress = ingress or os.getenv("BOT_CONSOLE_INGRESS", "canonical")
+    alias_host = urlsplit(alias_origin).netloc.lower()
     state_dir = Path(state_dir or os.getenv("BOT_CONSOLE_STATE", "/state"))
     account_file = Path(account_file or os.getenv("BOT_CONSOLE_CONFIG", "/config/accounts.json"))
     provider = provider if provider is not None else Bluesky(state_dir)
     store = Store(state_dir)
 
+    if ingress not in {"canonical", "alias"} or (ingress == "alias" and not alias_host):
+        raise ValueError("Invalid console ingress configuration")
+    alias_auth = None
+    if alias_origin:
+        from bot_console.alias_auth import install_alias_auth
+        from bot_console.check_deploy import https_origin
+
+        if not https_origin(alias_origin) or not https_origin(origin) or alias_host == origin_host:
+            raise ValueError("Invalid console sign-in origins")
+        alias_auth = install_alias_auth(app, ingress=ingress, canonical_origin=origin,
+                                       alias_origin=alias_origin, state_dir=state_dir, operator=operator)
+
     @app.before_request
     def gate():
         if request.path == "/healthz":
             return
-        # Serve rewrites Host to localhost on Unix-socket backends and sets the forwarded host itself.
-        if (not operator or not origin_host or request.host.lower() != "localhost"
-                or request.headers.get("X-Forwarded-Host", "").lower() != origin_host
-                or request.headers.get("X-Forwarded-Proto") != "https"
-                or request.headers.get("Tailscale-User-Login", "").casefold() != operator.casefold()):
+        is_read = request.method in {"GET", "HEAD"}
+        if request.headers.get("X-Forwarded-Proto") != "https" or not operator:
             raise ConsoleError(403, "denied", "This console is private.")
-        if request.method not in {"GET", "HEAD"} and (
-            request.headers.get("Origin") != origin or request.headers.get("X-Bot-Console") != "1"
+        expected_origin = alias_origin if ingress == "alias" else origin
+        if not is_read and (
+            request.headers.get("Origin") != expected_origin or request.headers.get("X-Bot-Console") != "1"
         ):
             raise ConsoleError(403, "denied", "Open the console directly to make changes.")
+        if ingress == "alias":
+            if request.host.lower() != alias_host:
+                raise ConsoleError(403, "denied", "This console is private.")
+            if request.path == "/sign-in/finish" or (is_read and request.path in {
+                "/sign-in", "/sign-in/finish.js", "/sign-in/signed-out",
+            }):
+                return
+            if not alias_auth.authenticated():
+                if is_read and request.path == "/":
+                    return redirect("/sign-in", code=303)
+                raise ConsoleError(403, "console-sign-in", "Reload the console to sign in through Tailscale.")
+        # Serve rewrites Host to localhost on Unix-socket backends and sets the forwarded host itself.
+        elif (request.host.lower() != "localhost"
+              or request.headers.get("X-Forwarded-Host", "").lower() != origin_host
+              or request.headers.get("Tailscale-User-Login", "").casefold() != operator.casefold()):
+            raise ConsoleError(403, "denied", "This console is private.")
 
     @app.after_request
     def private_headers(response):
@@ -214,8 +245,12 @@ def create_app(*, operator=None, origin=None, state_dir=None, account_file=None,
     @app.get("/api/accounts")
     def accounts():
         saved = store.states()
-        return jsonify(accounts=[account_view(key, account, saved.get(key))
-                                 for key, account in read_accounts(account_file).items()])
+        pending = store.pending()
+        result = {"accounts": [account_view(key, account, saved.get(key), pending.get(account.did, ()))
+                               for key, account in read_accounts(account_file).items()]}
+        if ingress == "alias":
+            result["browserSignOut"] = True
+        return jsonify(result)
 
     @app.post("/api/accounts/<key>/<any(connect,disconnect):action>")
     def connection(key, action):
@@ -241,7 +276,7 @@ def create_app(*, operator=None, origin=None, state_dir=None, account_file=None,
                 identity = {}
                 status = "disconnected"
             store.set_account(key, status, fingerprint(account), identity)
-            return jsonify(account=account_view(key, account, store.states()[key]))
+            return jsonify(account=account_view(key, account, store.states()[key], store.pending().get(account.did, ())))
 
     @app.get("/api/accounts/<key>/<any(posts,mentions,thread):view>")
     def feed(key, view):
@@ -312,6 +347,9 @@ def create_app(*, operator=None, origin=None, state_dir=None, account_file=None,
                 raise ConsoleError(409, "account-changed", "This request belongs to a different draft or account.")
             if action == "unknown":
                 raise ConsoleError(409, "ambiguous", AMBIGUOUS)
+            if action == "pending":
+                return jsonify(error="pending-send", message="Resolve the earlier send for this account first.",
+                               pendingSends=receipt), 409
             if action == "confirmed":
                 return jsonify(receipt)
             try:

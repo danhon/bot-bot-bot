@@ -6,7 +6,7 @@ const IMAGE_TYPE = /^image\/(jpeg|png|webp)$/;
 const PENDING_SEND_PREFIX = "bot-console-pending-send:";
 const STORAGE_MESSAGE = "The browser could not save the send status. Allow site storage before sending.";
 const REJECTED_WITHOUT_SEND = new Set([
-  "account-changed", "account-missing", "denied", "expired", "invalid", "invalid_post",
+  "account-changed", "account-missing", "denied", "expired", "invalid", "invalid_post", "pending-send",
   "post_rejected", "post_unavailable", "rate_limited", "request", "thread_changed", "wrong_account",
 ]);
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -29,6 +29,7 @@ class ApiError extends Error {
     super(typeof body?.message === "string" ? body.message : "The console could not complete that request.");
     this.status = status;
     this.code = body?.error;
+    this.pendingSends = body?.pendingSends;
   }
 }
 
@@ -45,22 +46,33 @@ async function api(path, { body, signal } = {}) {
   return result;
 }
 
-function pendingSends(did) {
-  const keys = [];
+function localPendingIds(did) {
+  const ids = [];
   for (let index = 0; index < localStorage.length; index++) {
     const key = localStorage.key(index);
-    if (key?.startsWith(PENDING_SEND_PREFIX) && localStorage.getItem(key) === did) keys.push(key);
+    if (key?.startsWith(PENDING_SEND_PREFIX) && localStorage.getItem(key) === did) {
+      ids.push(key.slice(PENDING_SEND_PREFIX.length));
+    }
   }
-  return keys;
+  return ids;
 }
 
 function readPending(workspace) {
   try {
-    workspace.uncertain = pendingSends(workspace.did).length > 0;
+    workspace.localPending = localPendingIds(workspace.did);
     workspace.storageUnavailable = false;
   } catch {
     workspace.storageUnavailable = true;
   }
+  workspace.uncertain = workspace.localPending.length > 0 || workspace.serverPending.size > 0;
+}
+
+function updateServerPending(workspace, ids) {
+  if (Array.isArray(ids)) {
+    workspace.serverPending = new Set(ids.filter(id =>
+      typeof id === "string" && !workspace.settledSends.has(id)));
+  }
+  readPending(workspace);
 }
 
 function rememberPending(request, workspace) {
@@ -71,12 +83,15 @@ function rememberPending(request, workspace) {
   try {
     localStorage.setItem(key, request.did);
     if (localStorage.getItem(key) !== request.did) throw new Error();
+    workspace.localPending.push(request.requestId);
   } catch {
     throw new Error(STORAGE_MESSAGE);
   }
 }
 
-function clearPending(request) {
+function clearPending(request, workspace) {
+  workspace.serverPending.delete(request.requestId);
+  workspace.settledSends.add(request.requestId);
   const key = PENDING_SEND_PREFIX + request.requestId;
   try {
     if (localStorage.getItem(key) === request.did) localStorage.removeItem(key);
@@ -162,15 +177,19 @@ function replaceAccounts(next) {
   }
   for (const account of next) {
     const workspace = workspaces.get(account.id);
-    if (workspace?.did === account.did) continue;
+    if (workspace?.did === account.did) {
+      updateServerPending(workspace, account.pendingSends);
+      continue;
+    }
     if (workspace) releaseDraft(workspace.draft);
     const replacement = {
       did: account.did, draft: blankDraft(), view: "mentions", posts: [],
       activityMessage: "", thread: null, connecting: false, sending: false,
       refreshRequired: false, resolving: false,
       uncertain: false, storageUnavailable: false, result: null, imageMessage: "",
+      localPending: [], serverPending: new Set(), settledSends: new Set(),
     };
-    readPending(replacement);
+    updateServerPending(replacement, account.pendingSends);
     workspaces.set(account.id, replacement);
   }
   accounts = next;
@@ -455,6 +474,7 @@ async function loadAccounts({ preserveActivityFor } = {}) {
   try {
     const result = await api("/api/accounts", { signal: read.signal });
     if (read.signal.aborted) return;
+    byId("browser-sign-out").hidden = result.browserSignOut !== true;
     // An account may have been connected while this list read was in flight.
     const current = new Map(accounts.map(account => [account.id, account]));
     replaceAccounts(result.accounts.map(account => {
@@ -505,9 +525,10 @@ async function sendDraft(account, workspace) {
     })));
     rememberPending(request, workspace);
     started = true;
+    draft.requestId = request.requestId;
     const receipt = await api(accountPath(account, "send"), { body: request, signal: AbortSignal.timeout(90_000) });
     if (receipt.account !== account.handle || !receipt.uri) throw new Error("The send could not be confirmed.");
-    clearPending(request);
+    clearPending(request, workspace);
     workspace.result = { message: "Sent as @" + receipt.account + ".", url: receipt.url };
     releaseDraft(draft);
     workspace.draft = blankDraft();
@@ -515,10 +536,15 @@ async function sendDraft(account, workspace) {
     if (isActive(account, workspace) && workspace.view === "posts") loadActivity();
   } catch (error) {
     const uncertain = started && !rejectedWithoutSend(error);
-    if (started && !uncertain) clearPending(request);
-    if (uncertain) workspace.uncertain = true;
+    if (started && !uncertain) {
+      clearPending(request, workspace);
+      delete draft.requestId;
+    }
+    if (error.code === "pending-send") updateServerPending(workspace, error.pendingSends);
     workspace.result = { message: uncertain ? "Bluesky may have accepted this send." : error.message };
-    if (!uncertain) refreshAccountAfterError(error, account, workspace);
+    if (!uncertain && !refreshAccountAfterError(error, account, workspace) && error.code === "pending-send") {
+      loadAccounts({ preserveActivityFor: account.id });
+    }
   } finally {
     workspace.sending = false;
     readPending(workspace);
@@ -534,8 +560,10 @@ async function resolveDraft(account, workspace) {
   renderWorkspace();
   let receipt;
   try {
-    for (const key of pendingSends(account.did)) {
-      const request = { did: account.did, requestId: key.slice(PENDING_SEND_PREFIX.length) };
+    readPending(workspace);
+    const requestIds = new Set([...workspace.localPending, ...workspace.serverPending]);
+    for (const requestId of requestIds) {
+      const request = { did: account.did, requestId };
       const resolved = await api(accountPath(account, "resolve-send"), {
         body: request, signal: AbortSignal.timeout(90_000),
       });
@@ -550,14 +578,14 @@ async function resolveDraft(account, workspace) {
       } else if (resolved.state !== "unknown" && resolved.state !== "cancelled") {
         throw new Error("The console could not check the earlier send.");
       }
-      clearPending(request);
+      clearPending(request, workspace);
+      if (workspace.draft.requestId === requestId) {
+        releaseDraft(workspace.draft);
+        workspace.draft = blankDraft();
+        workspace.imageMessage = "";
+      }
     }
     readPending(workspace);
-    if (!workspace.uncertain && !workspace.storageUnavailable) {
-      releaseDraft(workspace.draft);
-      workspace.draft = blankDraft();
-      workspace.imageMessage = "";
-    }
     if (receipt) workspace.result = { message: "Sent as @" + receipt.account + ".", url: receipt.url };
   } catch (error) {
     workspace.result = { message: error.message, url: receipt?.url };
@@ -572,6 +600,17 @@ async function resolveDraft(account, workspace) {
   }
 }
 
+byId("browser-sign-out").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await api("/sign-in/sign-out", { body: {} });
+    location.replace("/sign-in/signed-out");
+  } catch (error) {
+    byId("accounts-status").textContent = error.message;
+    button.disabled = false;
+  }
+});
 byId("reload-accounts").addEventListener("click", () => loadAccounts());
 byId("connection").addEventListener("click", async () => {
   const account = currentAccount();

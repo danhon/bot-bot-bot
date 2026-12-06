@@ -1,7 +1,28 @@
 # Star Trek Tracery bots
 
-- **Starfleet Jobs** (`starfleet-jobs`) posts fictional Starfleet vacancy ads.
-- **Star Trek: Grand Designs** (`grand-designs`) posts invented renovation episodes, with replies where the grammar marks a thread.
+- [**Starfleet Jobs**](https://bsky.app/profile/joinstarfleet.bsky.social) (`starfleet-jobs`) posts fictional Starfleet vacancy ads.
+- [**Star Trek: Grand Designs**](https://bsky.app/profile/trekgranddesigns.bsky.social) (`grand-designs`) posts invented renovation episodes, with replies where the grammar marks a thread.
+
+The two active grammars are registered in [`bots.json`](bots.json). The runner
+uses the fleet's [`atproto-post`](https://github.com/danhon/atproto-post) library
+for Bluesky publishing. This repository began as a fork of the
+[Bluesky Python Bot starter](https://github.com/bluesky-hack/bot).
+
+## Services on ubuntuplex
+
+| Service | Deployment checkout | Guide |
+| --- | --- | --- |
+| Scheduled posts for both bots and the hourly interaction digest | `~/dev/bot-bot-bot-live` | [Timers](#schedule-on-ubuntuplex) and [digest](#hourly-interaction-report) |
+| Morning and afternoon Starfleet LCARS cards | `~/dev/bot-bot-bot-cards` | [Card publishing](deploy/starfleet-cards/README.md) |
+| Starfleet Jobs recommender, sharing, and label picker | `~/dev/bots-experiments-release/recommender` | [Site and OAuth deployment](recommender/README.md) |
+| Public Starfleet labeler and private assignment socket | `~/dev/bot-bot-bot/labeler` | [Labeler setup](docs/starfleet-labeler-setup.md) |
+| Jetstream listener and random Job replies | `~/dev/bot-bot-bot-claims` | [Reply worker](deploy/starfleet-claims/README.md) |
+
+The general grammar editor, expansion visualizer, and linter live in
+[Shmacery](https://github.com/danhon/shmacery). The private test client for
+switching between fleet bot accounts is tracked in
+[#9](https://github.com/danhon/bot-bot-bot/issues/9). Earlier grammars and
+tutorials are in the [archive](archive/README.md).
 
 ## Preview and test
 
@@ -64,11 +85,17 @@ contain bearer credentials. Keep them private and include only the posting
 ledger in fleet state backups. If the ledger is lost, inspect the current
 slot on the timeline and wait for the next UTC slot before resuming.
 
-## Pilot replies and job claims
+## Starfleet Jobs labels
 
-The [Starfleet Jobs pilot guide](docs/starfleet-claims-pilot.md) covers the
-allowlisted mention listener, private label writer, offline dry run and live
-activation prerequisites.
+Mention `@joinstarfleet.bsky.social` on its own or with `random job` to be
+assigned a random Job. If you already have one, the bot replies with the
+existing assignment.
+
+Use the [Starfleet label picker](https://bots.experiments.verylittlegravitas.com/starfleetjobs/labels/)
+to look up public labels or sign in to choose and clear your own Job and
+Posting. Subscribe to the [Starfleet Jobs Labeler](https://bsky.app/profile/labeler.verylittlegravitas.com)
+to see the labels in Bluesky. The [reply worker guide](deploy/starfleet-claims/README.md)
+covers Jetstream, the private writer, and deployment.
 
 ## Hourly interaction report
 

@@ -57,6 +57,7 @@ cover/
 
 # Django stuff:
 *.log
+*.log.gz
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
@@ -160,7 +161,7 @@ cython_debug/
 #.idea/
 
 
-# macOS lol
+# macOS metadata
 .DS_Store
-._
+._*
 grand-designs.txt

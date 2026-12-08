@@ -8,6 +8,7 @@ Type=oneshot
 WorkingDirectory=%h/dev/bot-bot-bot-live
 EnvironmentFile=%h/dev/bot-bot-bot-live/.env
 ExecStart=%h/dev/bot-bot-bot-live/.venv/bin/python -u interaction_report.py --state-dir %h/.local/state/bot-bot-bot/interaction-report --fleet-alert %h/dev/reverse-proxy/scripts/fleet_alert.py
+ExecStartPost=-/usr/bin/timeout 30s /usr/bin/python3 -E -s %h/dev/reverse-proxy/scripts/fleet_alert.py --key unit-%n --ok "The hourly Star Trek bots interaction report completed successfully."
 UMask=0077
 StandardOutput=journal
 StandardError=journal

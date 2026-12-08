@@ -31,6 +31,46 @@ def note(when, reason, key):
 
 
 class ReportTests(unittest.TestCase):
+    def test_transient_notification_failure_retries_current_page_without_signing_in(self):
+        bot_id = "starfleet-jobs"
+        account = Account("jobs.bsky.social", "app-password", "https://pds.example", "did:plc:jobs")
+        session = Session(account.pds, account.did, account.handle, "access", "refresh")
+        for statuses in ((502, 200), (502, 503, 504), (400,)):
+            with self.subTest(statuses=statuses):
+                outcomes = iter(statuses)
+                requests = []
+
+                def handle(request):
+                    method = request.url.path.rsplit("/", 1)[-1]
+                    if method == "com.atproto.server.getSession":
+                        return httpx.Response(200, json={"did": account.did, "handle": account.handle})
+                    self.assertEqual(method, "app.bsky.notification.listNotifications")
+                    cursor = request.url.params.get("cursor")
+                    requests.append((cursor, request.headers["Authorization"]))
+                    if cursor is None:
+                        return httpx.Response(200, json={"notifications": [], "cursor": "next"})
+                    status = next(outcomes)
+                    return httpx.Response(status, json={
+                        "notifications": [note("2026-12-03T20:15:00Z", "like", "1")],
+                    } if status == 200 else {"error": "UpstreamFailure"})
+
+                client = httpx.Client
+                with TemporaryDirectory() as directory, patch(
+                    "interaction_report.get_account", return_value=account,
+                ), patch("interaction_report.httpx.Client", side_effect=lambda **options: client(
+                    transport=httpx.MockTransport(handle), **options,
+                )), patch("time.sleep"):
+                    state = Path(directory)
+                    with use_session(state, bot_id, account) as saved:
+                        saved["on_session"](session)
+                    if statuses[-1] == 200:
+                        self.assertEqual(len(read_account(bot_id, START, END, state)), 1)
+                    else:
+                        with self.assertRaises(httpx.HTTPStatusError) as failed:
+                            read_account(bot_id, START, END, state)
+                        self.assertEqual(failed.exception.response.status_code, statuses[-1])
+                self.assertEqual(requests, [(None, "Bearer access")] + [("next", "Bearer access")] * len(statuses))
+
     def test_notification_token_expiry_retries_the_same_page_with_a_saved_session(self):
         bot_id = "starfleet-jobs"
         account = Account("jobs.bsky.social", "app-password", "https://pds.example", "did:plc:jobs")

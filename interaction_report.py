@@ -11,6 +11,7 @@ from pathlib import Path
 import sqlite3
 import subprocess
 import sys
+import time
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
@@ -125,23 +126,29 @@ def read_account(bot_id: str, start: datetime, end: datetime, state_dir: Path) -
         authenticate(session)
         url = f"{account.pds.rstrip('/')}/xrpc/app.bsky.notification.listNotifications"
         signed_in_again = False
+        retry_delays = iter((1, 3))  # Per account, so a paginated walk has a bounded retry cost.
         with httpx.Client(timeout=12) as client:
             def fetch_page(cursor):
                 nonlocal signed_in_again
                 params = {"limit": 100, "cursor": cursor} if cursor else {"limit": 100}
-                headers = {"Authorization": f"Bearer {session.access_jwt}"}
-                response = client.get(url, params=params, headers=headers)
-                if not signed_in_again and (
-                    response.status_code == 401 or
-                    (response.status_code == 400 and notification_error(response) in ("ExpiredToken", "InvalidToken"))
-                ):
-                    # The token can expire after verification. Keep the current page.
-                    authenticate(None)
-                    signed_in_again = True
-                    headers["Authorization"] = f"Bearer {session.access_jwt}"
+                while True:
+                    headers = {"Authorization": f"Bearer {session.access_jwt}"}
                     response = client.get(url, params=params, headers=headers)
-                response.raise_for_status()
-                return response.json()
+                    if not signed_in_again and (
+                        response.status_code == 401 or
+                        (response.status_code == 400 and notification_error(response) in ("ExpiredToken", "InvalidToken"))
+                    ):
+                        # The token can expire after verification. Keep the current page.
+                        authenticate(None)
+                        signed_in_again = True
+                        continue
+                    if response.status_code in (502, 503, 504):
+                        delay = next(retry_delays, None)
+                        if delay is not None:
+                            time.sleep(delay)
+                            continue
+                    response.raise_for_status()
+                    return response.json()
 
             return collect(fetch_page, start, end)
 
